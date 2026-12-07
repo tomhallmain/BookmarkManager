@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"POT-Creation-Date: 2026-11-09 16:29-0500\n"
-"PO-Revision-Date: 2026-11-09 16:29-0500\n"
+"POT-Creation-Date: 2026-12-07 15:22-0500\n"
+"PO-Revision-Date: 2026-12-07 15:22-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: en Team <<EMAIL>>\n"
 "Language: en\n"
@@ -12,90 +12,93 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: models/bookmark_manager.py:59
+#: src/bookmarks_manager/models/bookmark_manager.py:69
 msgid "No available browsers found"
 msgstr "No available browsers found"
 
-#: models/browser_bookmarks.py:36
+#: src/bookmarks_manager/models/browser_bookmarks.py:45
 msgid "No bookmark paths found"
 msgstr "No bookmark paths found"
 
-#: models/browser_bookmarks.py:42
+#: src/bookmarks_manager/models/browser_bookmarks.py:51
 msgid "No bookmark file found at \"{0}\""
 msgstr "No bookmark file found at \"{0}\""
 
-#: models/browser_bookmarks.py:46
+#: src/bookmarks_manager/models/browser_bookmarks.py:55
 msgid "Bookmark path at \"{0}\" is not a file"
 msgstr "Bookmark path at \"{0}\" is not a file"
 
-#: models/browser_bookmarks.py:51
+#: src/bookmarks_manager/models/browser_bookmarks.py:60
 msgid "No read access to bookmark file at \"{0}\""
 msgstr "No read access to bookmark file at \"{0}\""
 
-#: models/browser_bookmarks.py:57 ui/bookmark_tab.py:118
-#: ui/bookmark_tab.py:120
+#: src/bookmarks_manager/ui/bookmark_tab.py:141
 msgid "Failed to load bookmarks"
 msgstr "Failed to load bookmarks"
 
-#: models/browser_bookmarks.py:63
+#: src/bookmarks_manager/models/browser_bookmarks.py:68
 msgid "Error checking bookmark path: {0}"
 msgstr "Error checking bookmark path: {0}"
 
-#: models/browser_bookmarks.py:69
+#: src/bookmarks_manager/models/browser_bookmarks.py:74
 msgid "No root folder found when checking for bookmarks"
 msgstr "No root folder found when checking for bookmarks"
 
-#: models/browser_bookmarks.py:92 ui/bookmark_tab.py:90 ui/bookmark_tab.py:91
-#: ui/bookmark_tab.py:92
+#: src/bookmarks_manager/models/browser_bookmarks.py:97
+#: src/bookmarks_manager/ui/bookmark_tab.py:124
+#: src/bookmarks_manager/ui/bookmark_tab.py:125
 msgid "Failed to refresh bookmarks"
 msgstr "Failed to refresh bookmarks"
 
-#: models/browser_bookmarks.py:141
+#: src/bookmarks_manager/models/browser_bookmarks.py:119
 msgid "Error loading bookmarks: {0}"
 msgstr "Error loading bookmarks: {0}"
 
-#: models/browser_bookmarks.py:159
+#: src/bookmarks_manager/models/browser_bookmarks.py:163
 msgid "Error saving bookmarks: {0}"
 msgstr "Error saving bookmarks: {0}"
 
-#: models/network/network_client.py:38
+#: src/bookmarks_manager/models/network/network_client.py:60
 msgid "Already connected to a peer"
 msgstr "Already connected to a peer"
 
-#: models/network/network_client.py:54 models/network/network_client.py:56
+#: src/bookmarks_manager/models/network/network_client.py:74
+#: src/bookmarks_manager/models/network/network_client.py:75
 msgid "Key exchange timeout"
 msgstr "Key exchange timeout"
 
-#: models/network/network_client.py:60
+#: src/bookmarks_manager/models/network/network_client.py:80
 msgid "Connected to {0}:{1}"
 msgstr "Connected to {0}:{1}"
 
-#: models/network/network_client.py:67
+#: src/bookmarks_manager/models/network/network_client.py:88
+#: src/bookmarks_manager/ui/network_tab.py:259
 msgid "Failed to connect to {0}:{1}: {2}"
 msgstr "Failed to connect to {0}:{1}: {2}"
 
-#: models/network/network_client.py:83
+#: src/bookmarks_manager/models/network/network_client.py:101
 msgid "Connection monitoring error: {0}"
 msgstr "Connection monitoring error: {0}"
 
-#: models/network/network_client.py:92
+#: src/bookmarks_manager/models/network/network_client.py:162
 msgid "Attempting to reconnect in {0} seconds..."
 msgstr "Attempting to reconnect in {0} seconds..."
 
-#: models/network/network_client.py:96
+#: src/bookmarks_manager/models/network/network_client.py:169
 msgid "Max reconnection attempts reached"
 msgstr "Max reconnection attempts reached"
 
-#: models/network/network_client.py:104 models/network/network_client.py:155
-#: models/network/network_client.py:181
+#: src/bookmarks_manager/models/network/network_client.py:176
+#: src/bookmarks_manager/models/network/network_client.py:234
+#: src/bookmarks_manager/models/network/network_client.py:250
 msgid "Not connected to peer"
 msgstr "Not connected to peer"
 
-#: models/network/network_client.py:132
+#: src/bookmarks_manager/models/network/network_client.py:197
 msgid "Failed to send message: {0}"
 msgstr "Failed to send message: {0}"
 
-#: models/network/network_client.py:163
+#: src/bookmarks_manager/models/network/network_client.py:242
 msgid "Failed to send bookmarks: {0}"
 msgstr "Failed to send bookmarks: {0}"
 
@@ -103,19 +106,21 @@ msgstr "Failed to send bookmarks: {0}"
 msgid "Failed to process queued message: {0}"
 msgstr "Failed to process queued message: {0}"
 
-#: models/network/network_client.py:189
+#: src/bookmarks_manager/models/network/network_client.py:137
+#: src/bookmarks_manager/models/network/network_client.py:209
+#: src/bookmarks_manager/models/network/network_handler.py:341
 msgid "Invalid message format"
 msgstr "Invalid message format"
 
-#: models/network/network_client.py:194
+#: src/bookmarks_manager/models/network/network_client.py:211
 msgid "Invalid message signature"
 msgstr "Invalid message signature"
 
-#: models/network/network_client.py:200
+#: src/bookmarks_manager/models/network/network_client.py:214
 msgid "Invalid session token"
 msgstr "Invalid session token"
 
-#: models/network/network_client.py:207
+#: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "Unexpected message type: {0}"
 
@@ -123,216 +128,240 @@ msgstr "Unexpected message type: {0}"
 msgid "Failed to receive bookmarks: {0}"
 msgstr "Failed to receive bookmarks: {0}"
 
-#: models/network/network_client.py:216 models/network/network_client.py:225
+#: src/bookmarks_manager/models/network/network_client.py:259
+#: src/bookmarks_manager/models/network/network_client.py:267
 msgid "No peer key available"
 msgstr "No peer key available"
 
-#: models/network/network_client.py:241
+#: src/bookmarks_manager/models/network/network_client.py:281
 msgid "Error closing connection: {0}"
 msgstr "Error closing connection: {0}"
 
-#: models/network/network_connection_status.py:14
-#: models/network/network_connection_status.py:44
-#: models/network/network_connection_status.py:112 ui/main_window.py:101
-#: ui/main_window.py:210 ui/main_window.py:215 ui/main_window.py:217
-#: ui/network_tab.py:135
+#: src/bookmarks_manager/models/network/network_connection_status.py:14
+#: src/bookmarks_manager/models/network/network_connection_status.py:44
+#: src/bookmarks_manager/models/network/network_connection_status.py:112
+#: src/bookmarks_manager/ui/main_window.py:69
+#: src/bookmarks_manager/ui/main_window.py:199
+#: src/bookmarks_manager/ui/main_window.py:204
+#: src/bookmarks_manager/ui/main_window.py:206
+#: src/bookmarks_manager/ui/network_tab.py:188
+#: src/bookmarks_manager/ui/network_tab.py:264
+#: src/bookmarks_manager/ui/network_tab.py:435
 msgid "Not connected"
 msgstr "Not connected"
 
-#: models/network/network_connection_status.py:35
+#: src/bookmarks_manager/models/network/network_connection_status.py:35
 msgid "Connected to {0} at {1}"
 msgstr "Connected to {0} at {1}"
 
-#: models/network/network_connection_status.py:39
+#: src/bookmarks_manager/models/network/network_connection_status.py:39
 msgid "Connection error"
 msgstr "Connection error"
 
-#: models/network/network_connection_status.py:58
-#: models/network/service_browser.py:46 ui/main_window.py:221
+#: src/bookmarks_manager/models/network/network_connection_status.py:58
+#: src/bookmarks_manager/models/network/service_browser.py:53
+#: src/bookmarks_manager/ui/main_window.py:210
 msgid "Discovered service: {0} at {1}"
 msgstr "Discovered service: {0} at {1}"
 
-#: models/network/network_handler.py:66 models/network/service_browser.py:100
+#: src/bookmarks_manager/models/network/network_handler.py:102
+#: src/bookmarks_manager/models/network/service_browser.py:112
 msgid "Error in service discovery handler: {0}"
 msgstr "Error in service discovery handler: {0}"
 
-#: models/network/network_handler.py:74
+#: src/bookmarks_manager/models/network/network_handler.py:110
 msgid "Error in connection status handler: {0}"
 msgstr "Error in connection status handler: {0}"
 
-#: models/network/network_handler.py:105
+#: src/bookmarks_manager/models/network/network_handler.py:148
 msgid "Cleaning up stale connection: {0}"
 msgstr "Cleaning up stale connection: {0}"
 
-#: models/network/network_handler.py:110 models/network/service_browser.py:124
+#: src/bookmarks_manager/models/network/network_handler.py:153
+#: src/bookmarks_manager/models/network/service_browser.py:136
 msgid "Error in cleanup task: {0}"
 msgstr "Error in cleanup task: {0}"
 
-#: models/network/network_handler.py:130
+#: src/bookmarks_manager/models/network/network_handler.py:169
 msgid "Error in security cleanup task: {0}"
 msgstr "Error in security cleanup task: {0}"
 
-#: models/network/network_handler.py:162
+#: src/bookmarks_manager/models/network/network_handler.py:203
 msgid "Service discovery setup complete"
 msgstr "Service discovery setup complete"
 
-#: models/network/network_handler.py:164
+#: src/bookmarks_manager/models/network/network_handler.py:205
 msgid "Failed to setup service discovery: {0}"
 msgstr "Failed to setup service discovery: {0}"
 
-#: models/network/network_handler.py:180
+#: src/bookmarks_manager/models/network/network_handler.py:221
 msgid "WebSocket server started on port {0}"
 msgstr "WebSocket server started on port {0}"
 
-#: models/network/network_handler.py:183
+#: src/bookmarks_manager/models/network/network_handler.py:226
 msgid "WebSocket server error: {0}"
 msgstr "WebSocket server error: {0}"
 
-#: models/network/network_handler.py:192
+#: src/bookmarks_manager/models/network/network_handler.py:239
 msgid "Rejected connection from blacklisted address: {0}"
 msgstr "Rejected connection from blacklisted address: {0}"
 
-#: models/network/network_handler.py:201
+#: src/bookmarks_manager/models/network/network_handler.py:248
 msgid "Rejected connection: maximum connections reached"
 msgstr "Rejected connection: maximum connections reached"
 
-#: models/network/network_handler.py:211
+#: src/bookmarks_manager/models/network/network_handler.py:258
 msgid "Key exchange timeout from {0}"
 msgstr "Key exchange timeout from {0}"
 
-#: models/network/network_handler.py:230
+#: src/bookmarks_manager/models/network/network_handler.py:277
 msgid "New connection from {0}"
 msgstr "New connection from {0}"
 
-#: models/network/network_handler.py:245
+#: src/bookmarks_manager/models/network/network_handler.py:292
 msgid "Error handling message from {0}: {1}"
 msgstr "Error handling message from {0}: {1}"
 
-#: models/network/network_handler.py:249
+#: src/bookmarks_manager/models/network/network_handler.py:296
 msgid "Connection closed by {0}"
 msgstr "Connection closed by {0}"
 
-#: models/network/network_handler.py:251
+#: src/bookmarks_manager/models/network/network_handler.py:298
 msgid "Connection error with {0}: {1}"
 msgstr "Connection error with {0}: {1}"
 
-#: models/network/network_handler.py:261
+#: src/bookmarks_manager/models/network/network_handler.py:324
 msgid "Error closing connection to {0}: {1}"
 msgstr "Error closing connection to {0}: {1}"
 
-#: models/network/network_handler.py:268
+#: src/bookmarks_manager/models/network/network_handler.py:325
 msgid "Connection to {0} closed and cleaned up"
 msgstr "Connection to {0} closed and cleaned up"
 
-#: models/network/network_handler.py:333
+#: src/bookmarks_manager/models/network/network_handler.py:387
 msgid "Invalid JSON message"
 msgstr "Invalid JSON message"
 
-#: models/network/network_handler.py:336
+#: src/bookmarks_manager/models/network/network_handler.py:390
 msgid "Error processing message: {0}"
 msgstr "Error processing message: {0}"
 
-#: models/network/network_handler.py:349
+#: src/bookmarks_manager/models/network/network_handler.py:445
 msgid "Failed to send message to {0}: {1}"
 msgstr "Failed to send message to {0}: {1}"
 
-#: models/network/network_handler.py:358
+#: src/bookmarks_manager/models/network/network_handler.py:458
 msgid "Error unregistering service: {0}"
 msgstr "Error unregistering service: {0}"
 
-#: models/network/network_handler.py:365
+#: src/bookmarks_manager/models/network/network_handler.py:460
 msgid "Network handler cleaned up"
 msgstr "Network handler cleaned up"
 
-#: models/network/network_handler.py:409
+#: src/bookmarks_manager/models/network/network_handler.py:503
 msgid "Blacklisted {0} for suspicious connection attempts"
 msgstr "Blacklisted {0} for suspicious connection attempts"
 
-#: models/network/network_handler.py:431
+#: src/bookmarks_manager/models/network/network_handler.py:525
 msgid "Rate limit exceeded for {0}"
 msgstr "Rate limit exceeded for {0}"
 
-#: models/network/network_handler.py:445
+#: src/bookmarks_manager/models/network/network_handler.py:534
 msgid "Suspicious message size from {0}: {1} bytes"
 msgstr "Suspicious message size from {0}: {1} bytes"
 
-#: models/network/service_browser.py:48
+#: src/bookmarks_manager/models/network/service_browser.py:55
 msgid "Error adding service {0}: {1}"
 msgstr "Error adding service {0}: {1}"
 
-#: models/network/service_browser.py:55
+#: src/bookmarks_manager/models/network/service_browser.py:63
 msgid "Service removed: {0}"
 msgstr "Service removed: {0}"
 
-#: models/network/service_browser.py:57
+#: src/bookmarks_manager/models/network/service_browser.py:65
 msgid "Error removing service {0}: {1}"
 msgstr "Error removing service {0}: {1}"
 
-#: models/network/service_browser.py:63
+#: src/bookmarks_manager/models/network/service_browser.py:71
 msgid "Error updating service {0}: {1}"
 msgstr "Error updating service {0}: {1}"
 
-#: models/network/service_browser.py:74
+#: src/bookmarks_manager/models/network/service_browser.py:85
 msgid "Removing stale service: {0}"
 msgstr "Removing stale service: {0}"
 
-#: models/network/service_browser.py:150
+#: src/bookmarks_manager/models/network/service_browser.py:162
 msgid "Service browser started"
 msgstr "Service browser started"
 
-#: models/network/service_browser.py:152
+#: src/bookmarks_manager/models/network/service_browser.py:164
 msgid "Failed to start service browser: {0}"
 msgstr "Failed to start service browser: {0}"
 
-#: models/network/service_browser.py:161
+#: src/bookmarks_manager/models/network/service_browser.py:173
 msgid "Error removing service listener: {0}"
 msgstr "Error removing service listener: {0}"
 
-#: models/network/service_browser.py:163
+#: src/bookmarks_manager/models/network/service_browser.py:175
 msgid "Service browser cleaned up"
 msgstr "Service browser cleaned up"
 
-#: models/network/service_browser.py:178
+#: src/bookmarks_manager/models/network/service_browser.py:192
 msgid "Error getting service {0}: {1}"
 msgstr "Error getting service {0}: {1}"
 
-#: models/network/service_browser.py:187
+#: src/bookmarks_manager/models/network/service_browser.py:201
 msgid "Service discovery stopped"
 msgstr "Service discovery stopped"
 
-#: models/network/service_browser.py:189
+#: src/bookmarks_manager/models/network/service_browser.py:203
 msgid "Error stopping service discovery: {0}"
 msgstr "Error stopping service discovery: {0}"
 
-#: ui/bookmark_tab.py:31 ui/network_tab.py:94
+#: src/bookmarks_manager/ui/bookmark_tab.py:54
+#: src/bookmarks_manager/ui/network_tab.py:143
 msgid "Refresh"
 msgstr "Refresh"
 
-#: ui/bookmark_tab.py:34
+#: src/bookmarks_manager/ui/bookmark_tab.py:57
 msgid "Browser:"
 msgstr "Browser:"
 
-#: ui/bookmark_tab.py:41 ui/main_window.py:120
+#: src/bookmarks_manager/ui/bookmark_picker_dialog.py:24
+#: src/bookmarks_manager/ui/bookmark_tab.py:74
+#: src/bookmarks_manager/ui/main_window.py:88
 msgid "Bookmarks"
 msgstr "Bookmarks"
 
-#: ui/bookmark_tab.py:54 ui/bookmark_tab.py:91 ui/bookmark_tab.py:119
-#: ui/bookmark_tab.py:259 ui/bookmark_tab.py:280 ui/network_tab.py:157
-#: ui/network_tab.py:181 ui/network_tab.py:232 ui/network_tab.py:253
-#: ui/network_tab.py:299
+#: src/bookmarks_manager/ui/bookmark_dialog.py:42
+#: src/bookmarks_manager/ui/bookmark_tab.py:87
+#: src/bookmarks_manager/ui/bookmark_tab.py:94
+#: src/bookmarks_manager/ui/bookmark_tab.py:124
+#: src/bookmarks_manager/ui/bookmark_tab.py:139
+#: src/bookmarks_manager/ui/bookmark_tab.py:346
+#: src/bookmarks_manager/ui/bookmark_tab.py:360
+#: src/bookmarks_manager/ui/bookmark_tab.py:374
+#: src/bookmarks_manager/ui/bookmark_tab.py:453
+#: src/bookmarks_manager/ui/bookmark_tab.py:472
+#: src/bookmarks_manager/ui/network_tab.py:228
+#: src/bookmarks_manager/ui/network_tab.py:233
+#: src/bookmarks_manager/ui/network_tab.py:246
+#: src/bookmarks_manager/ui/network_tab.py:328
+#: src/bookmarks_manager/ui/network_tab.py:355
 msgid "Error"
 msgstr "Error"
 
-#: ui/bookmark_tab.py:54
+#: src/bookmarks_manager/ui/bookmark_tab.py:87
 msgid "No browser bookmark paths were found"
 msgstr "No browser bookmark paths were found"
 
-#: ui/bookmark_tab.py:80 ui/bookmark_tab.py:107 ui/bookmark_tab.py:108
-#: ui/network_tab.py:211 ui/network_tab.py:245 ui/network_tab.py:270
+#: src/bookmarks_manager/ui/bookmark_tab.py:117
+#: src/bookmarks_manager/ui/network_tab.py:281
+#: src/bookmarks_manager/ui/network_tab.py:300
 msgid "No browser selected"
 msgstr "No browser selected"
 
-#: ui/bookmark_tab.py:88
+#: src/bookmarks_manager/ui/bookmark_tab.py:122
 msgid "Bookmarks refreshed successfully"
 msgstr "Bookmarks refreshed successfully"
 
@@ -340,44 +369,54 @@ msgstr "Bookmarks refreshed successfully"
 msgid "Loading bookmarks for {0}..."
 msgstr "Loading bookmarks for {0}..."
 
-#: ui/bookmark_tab.py:116
+#: src/bookmarks_manager/ui/bookmark_tab.py:143
+#: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
 msgstr "Loaded bookmarks from {0}"
 
-#: ui/bookmark_tab.py:119
+#: src/bookmarks_manager/ui/bookmark_tab.py:140
 msgid "Failed to load bookmarks for {0}"
 msgstr "Failed to load bookmarks for {0}"
 
-#: ui/bookmark_tab.py:160 ui/cross_browser_tab.py:270
-#: ui/cross_browser_tab.py:289
+#: src/bookmarks_manager/ui/bookmark_tab.py:306
+#: src/bookmarks_manager/ui/cross_browser_tab.py:312
+#: src/bookmarks_manager/ui/cross_browser_tab.py:331
+#: tests/ui/test_bookmark_tab.py:272 tests/ui/test_bookmark_tab.py:281
 msgid "Open in Browser"
 msgstr "Open in Browser"
 
-#: ui/bookmark_tab.py:164
+#: src/bookmarks_manager/ui/bookmark_tab.py:308
+#: tests/ui/test_bookmark_tab.py:272
 msgid "Edit"
 msgstr "Edit"
 
-#: ui/bookmark_tab.py:168 ui/bookmark_tab.py:181
+#: src/bookmarks_manager/ui/bookmark_tab.py:309
+#: src/bookmarks_manager/ui/bookmark_tab.py:314
+#: src/bookmarks_manager/ui/bookmark_tab.py:463
+#: tests/ui/test_bookmark_tab.py:221 tests/ui/test_bookmark_tab.py:264
+#: tests/ui/test_bookmark_tab.py:265 tests/ui/test_bookmark_tab.py:272
 msgid "Delete"
 msgstr "Delete"
 
-#: ui/bookmark_tab.py:173 ui/bookmark_tab.py:227 ui/main_window.py:31
+#: src/bookmarks_manager/ui/bookmark_dialog.py:17
+#: src/bookmarks_manager/ui/bookmark_tab.py:311
 msgid "Add Bookmark"
 msgstr "Add Bookmark"
 
-#: ui/bookmark_tab.py:177 ui/bookmark_tab.py:264
+#: src/bookmarks_manager/ui/bookmark_tab.py:312
+#: src/bookmarks_manager/ui/bookmark_tab.py:385
 msgid "Add Folder"
 msgstr "Add Folder"
 
-#: ui/bookmark_tab.py:195 ui/main_window.py:31
+#: src/bookmarks_manager/ui/bookmark_dialog.py:17
 msgid "Edit Bookmark"
 msgstr "Edit Bookmark"
 
-#: ui/bookmark_tab.py:201 ui/bookmark_tab.py:233 ui/main_window.py:38
+#: src/bookmarks_manager/ui/bookmark_dialog.py:22
 msgid "Title:"
 msgstr "Title:"
 
-#: ui/bookmark_tab.py:202 ui/bookmark_tab.py:234 ui/main_window.py:43
+#: src/bookmarks_manager/ui/bookmark_dialog.py:23
 msgid "URL:"
 msgstr "URL:"
 
@@ -389,103 +428,115 @@ msgstr "OK"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: ui/bookmark_tab.py:222
+#: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
 msgstr "Bookmark updated successfully"
 
-#: ui/bookmark_tab.py:257
+#: src/bookmarks_manager/ui/bookmark_tab.py:379
 msgid "Bookmark added successfully"
 msgstr "Bookmark added successfully"
 
-#: ui/bookmark_tab.py:259
+#: src/bookmarks_manager/ui/bookmark_dialog.py:42
+#: src/bookmarks_manager/ui/bookmark_tab.py:360
+#: src/bookmarks_manager/ui/bookmark_tab.py:374
 msgid "Title and URL are required"
 msgstr "Title and URL are required"
 
-#: ui/bookmark_tab.py:260
+#: src/bookmarks_manager/ui/bookmark_tab.py:375
 msgid "Failed to add bookmark - missing fields"
 msgstr "Failed to add bookmark - missing fields"
 
-#: ui/bookmark_tab.py:264
+#: src/bookmarks_manager/ui/bookmark_tab.py:385
 msgid "Enter folder name:"
 msgstr "Enter folder name:"
 
-#: ui/bookmark_tab.py:278
+#: src/bookmarks_manager/ui/bookmark_tab.py:470
+#: tests/ui/test_bookmark_tab.py:96 tests/ui/test_bookmark_tab.py:107
 msgid "Item deleted successfully"
 msgstr "Item deleted successfully"
 
-#: ui/bookmark_tab.py:280 ui/bookmark_tab.py:281
+#: src/bookmarks_manager/ui/bookmark_tab.py:453
+#: src/bookmarks_manager/ui/bookmark_tab.py:454
+#: src/bookmarks_manager/ui/bookmark_tab.py:472
+#: src/bookmarks_manager/ui/bookmark_tab.py:473
 msgid "Failed to delete item"
 msgstr "Failed to delete item"
 
-#: ui/cross_browser_tab.py:37
+#: src/bookmarks_manager/ui/cross_browser_tab.py:55
 msgid "Search across all browsers..."
 msgstr "Search across all browsers..."
 
-#: ui/cross_browser_tab.py:39 ui/cross_browser_tab.py:114
+#: src/bookmarks_manager/ui/cross_browser_tab.py:57
+#: src/bookmarks_manager/ui/cross_browser_tab.py:133
 msgid "Search"
 msgstr "Search"
 
-#: ui/cross_browser_tab.py:47 ui/cross_browser_tab.py:93
+#: src/bookmarks_manager/ui/cross_browser_tab.py:65
+#: src/bookmarks_manager/ui/cross_browser_tab.py:112
 msgid "Title"
 msgstr "Title"
 
-#: ui/cross_browser_tab.py:47 ui/cross_browser_tab.py:93
+#: src/bookmarks_manager/ui/cross_browser_tab.py:65
+#: src/bookmarks_manager/ui/cross_browser_tab.py:112
 msgid "URL"
 msgstr "URL"
 
-#: ui/cross_browser_tab.py:47 ui/cross_browser_tab.py:93
+#: src/bookmarks_manager/ui/cross_browser_tab.py:65
+#: src/bookmarks_manager/ui/cross_browser_tab.py:112
 msgid "Browser"
 msgstr "Browser"
 
-#: ui/cross_browser_tab.py:72
+#: src/bookmarks_manager/ui/cross_browser_tab.py:90
 msgid "Enter URL to find similar bookmarks..."
 msgstr "Enter URL to find similar bookmarks..."
 
-#: ui/cross_browser_tab.py:74
+#: src/bookmarks_manager/ui/cross_browser_tab.py:92
 msgid "Find Similar"
 msgstr "Find Similar"
 
-#: ui/cross_browser_tab.py:81
+#: src/bookmarks_manager/ui/cross_browser_tab.py:99
 msgid "Similarity threshold:"
 msgstr "Similarity threshold:"
 
-#: ui/cross_browser_tab.py:93
+#: src/bookmarks_manager/ui/cross_browser_tab.py:112
 msgid "Similarity"
 msgstr "Similarity"
 
-#: ui/cross_browser_tab.py:115
+#: src/bookmarks_manager/ui/cross_browser_tab.py:134
 msgid "Similar Bookmarks"
 msgstr "Similar Bookmarks"
 
-#: ui/cross_browser_tab.py:121
+#: src/bookmarks_manager/ui/cross_browser_tab.py:145
 msgid "Load All Browsers"
 msgstr "Load All Browsers"
 
-#: ui/cross_browser_tab.py:123
+#: src/bookmarks_manager/ui/cross_browser_tab.py:147
 msgid "Save All Changes"
 msgstr "Save All Changes"
 
-#: ui/cross_browser_tab.py:147 ui/cross_browser_tab.py:149
+#: src/bookmarks_manager/ui/cross_browser_tab.py:171
+#: src/bookmarks_manager/ui/cross_browser_tab.py:173
 msgid "Successfully loaded bookmarks from {0} browsers"
 msgstr "Successfully loaded bookmarks from {0} browsers"
 
-#: ui/cross_browser_tab.py:154
+#: src/bookmarks_manager/ui/cross_browser_tab.py:178
 msgid "No bookmarks were loaded from any browser"
 msgstr "No bookmarks were loaded from any browser"
 
-#: ui/cross_browser_tab.py:156
+#: src/bookmarks_manager/ui/cross_browser_tab.py:180
+#: src/bookmarks_manager/ui/main_window.py:122
 msgid "No bookmarks were loaded"
 msgstr "No bookmarks were loaded"
 
-#: ui/cross_browser_tab.py:164
+#: src/bookmarks_manager/ui/cross_browser_tab.py:198
 msgid "Successfully saved changes to {0} browsers"
 msgstr "Successfully saved changes to {0} browsers"
 
-#: ui/cross_browser_tab.py:165
+#: src/bookmarks_manager/ui/cross_browser_tab.py:210
 msgid "Success"
 msgstr "Success"
 
-#: ui/cross_browser_tab.py:165
+#: src/bookmarks_manager/ui/cross_browser_tab.py:210
 msgid "Saved changes to {0} browsers"
 msgstr "Saved changes to {0} browsers"
 
@@ -493,8 +544,13 @@ msgstr "Saved changes to {0} browsers"
 msgid "No changes were saved to any browser"
 msgstr "No changes were saved to any browser"
 
-#: ui/cross_browser_tab.py:168 ui/network_tab.py:211 ui/network_tab.py:218
-#: ui/network_tab.py:239 ui/network_tab.py:245 ui/network_tab.py:270
+#: src/bookmarks_manager/ui/cross_browser_tab.py:208
+#: src/bookmarks_manager/ui/network_tab.py:281
+#: src/bookmarks_manager/ui/network_tab.py:285
+#: src/bookmarks_manager/ui/network_tab.py:292
+#: src/bookmarks_manager/ui/network_tab.py:300
+#: src/bookmarks_manager/ui/network_tab.py:309
+#: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "Warning"
 
@@ -502,67 +558,69 @@ msgstr "Warning"
 msgid "No changes were saved"
 msgstr "No changes were saved"
 
-#: ui/cross_browser_tab.py:179
+#: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
 msgstr "Searching for: {0}"
 
-#: ui/cross_browser_tab.py:188
+#: src/bookmarks_manager/ui/cross_browser_tab.py:230
 msgid "No results found"
 msgstr "No results found"
 
-#: ui/cross_browser_tab.py:192
+#: src/bookmarks_manager/ui/cross_browser_tab.py:234
 msgid "Found {0} results"
 msgstr "Found {0} results"
 
-#: ui/cross_browser_tab.py:198 ui/cross_browser_tab.py:235
+#: src/bookmarks_manager/ui/cross_browser_tab.py:240
+#: src/bookmarks_manager/ui/cross_browser_tab.py:277
 msgid "Unknown"
 msgstr "Unknown"
 
-#: ui/cross_browser_tab.py:202
+#: src/bookmarks_manager/ui/cross_browser_tab.py:244
 msgid "Error searching bookmarks: {0}"
 msgstr "Error searching bookmarks: {0}"
 
-#: ui/cross_browser_tab.py:203
+#: src/bookmarks_manager/ui/cross_browser_tab.py:245
 msgid "Error searching: {0}"
 msgstr "Error searching: {0}"
 
-#: ui/cross_browser_tab.py:215
+#: src/bookmarks_manager/ui/cross_browser_tab.py:257
 msgid "Finding similar bookmarks..."
 msgstr "Finding similar bookmarks..."
 
-#: ui/cross_browser_tab.py:224
+#: src/bookmarks_manager/ui/cross_browser_tab.py:266
 msgid "No similar bookmarks found"
 msgstr "No similar bookmarks found"
 
-#: ui/cross_browser_tab.py:228
+#: src/bookmarks_manager/ui/cross_browser_tab.py:270
 msgid "Found {0} similar bookmarks"
 msgstr "Found {0} similar bookmarks"
 
-#: ui/cross_browser_tab.py:240
+#: src/bookmarks_manager/ui/cross_browser_tab.py:282
 msgid "Exact"
 msgstr "Exact"
 
-#: ui/cross_browser_tab.py:242
+#: src/bookmarks_manager/ui/cross_browser_tab.py:284
 msgid "Word Match"
 msgstr "Word Match"
 
-#: ui/cross_browser_tab.py:244
+#: src/bookmarks_manager/ui/cross_browser_tab.py:286
 msgid "Substring"
 msgstr "Substring"
 
-#: ui/cross_browser_tab.py:246
+#: src/bookmarks_manager/ui/cross_browser_tab.py:288
 msgid "Similar"
 msgstr "Similar"
 
-#: ui/cross_browser_tab.py:248
+#: src/bookmarks_manager/ui/cross_browser_tab.py:290
 msgid "Low ({0})"
 msgstr "Low ({0})"
 
-#: ui/cross_browser_tab.py:254 ui/cross_browser_tab.py:255
+#: src/bookmarks_manager/ui/cross_browser_tab.py:296
+#: src/bookmarks_manager/ui/cross_browser_tab.py:297
 msgid "Error finding similar bookmarks: {0}"
 msgstr "Error finding similar bookmarks: {0}"
 
-#: ui/cross_browser_tab.py:300
+#: src/bookmarks_manager/ui/cross_browser_tab.py:342
 msgid "Opened: {0}"
 msgstr "Opened: {0}"
 
@@ -570,23 +628,26 @@ msgstr "Opened: {0}"
 msgid "Description:"
 msgstr "Description:"
 
-#: ui/main_window.py:73
+#: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
 msgstr "Bookmark Manager"
 
-#: ui/main_window.py:95 ui/main_window.py:195 ui/main_window.py:197
+#: src/bookmarks_manager/ui/main_window.py:63
+#: src/bookmarks_manager/ui/main_window.py:184
+#: src/bookmarks_manager/ui/main_window.py:186
 msgid "Ready"
 msgstr "Ready"
 
-#: ui/main_window.py:101 ui/main_window.py:207
+#: src/bookmarks_manager/ui/main_window.py:69
+#: src/bookmarks_manager/ui/main_window.py:196
 msgid "Network: {0}"
 msgstr "Network: {0}"
 
-#: ui/main_window.py:121
+#: src/bookmarks_manager/ui/main_window.py:89
 msgid "Network"
 msgstr "Network"
 
-#: ui/main_window.py:122
+#: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "Cross-Browser"
 
@@ -594,91 +655,91 @@ msgstr "Cross-Browser"
 msgid "Loading bookmarks..."
 msgstr "Loading bookmarks..."
 
-#: ui/main_window.py:149
+#: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
 msgstr "Error in network handler: {0}"
 
-#: ui/main_window.py:155
+#: src/bookmarks_manager/ui/main_window.py:153
 msgid "Main window closing, cleaning up resources"
 msgstr "Main window closing, cleaning up resources"
 
-#: ui/main_window.py:165
+#: src/bookmarks_manager/ui/main_window.py:165
 msgid "Saving modified bookmarks before closing"
 msgstr "Saving modified bookmarks before closing"
 
-#: ui/main_window.py:177
+#: src/bookmarks_manager/ui/main_window.py:161
 msgid "Error stopping network handler: {0}"
 msgstr "Error stopping network handler: {0}"
 
-#: ui/network_tab.py:57
+#: src/bookmarks_manager/ui/network_tab.py:103
 msgid "Error starting service browser: {0}"
 msgstr "Error starting service browser: {0}"
 
-#: ui/network_tab.py:69
+#: src/bookmarks_manager/ui/network_tab.py:113
 msgid "Manual Connection"
 msgstr "Manual Connection"
 
-#: ui/network_tab.py:73
+#: src/bookmarks_manager/ui/network_tab.py:117
 msgid "Enter IP address or hostname"
 msgstr "Enter IP address or hostname"
 
-#: ui/network_tab.py:75
+#: src/bookmarks_manager/ui/network_tab.py:119
 msgid "Port (default: {0})"
 msgstr "Port (default: {0})"
 
-#: ui/network_tab.py:78
+#: src/bookmarks_manager/ui/network_tab.py:123
 msgid "Connect"
 msgstr "Connect"
 
-#: ui/network_tab.py:81
+#: src/bookmarks_manager/ui/network_tab.py:126
 msgid "Host:"
 msgstr "Host:"
 
-#: ui/network_tab.py:83
+#: src/bookmarks_manager/ui/network_tab.py:128
 msgid "Port:"
 msgstr "Port:"
 
-#: ui/network_tab.py:90
+#: src/bookmarks_manager/ui/network_tab.py:135
 msgid "Automatic Discovery"
 msgstr "Automatic Discovery"
 
-#: ui/network_tab.py:103
+#: src/bookmarks_manager/ui/network_tab.py:154
 msgid "Bookmark Operations"
 msgstr "Bookmark Operations"
 
-#: ui/network_tab.py:108 ui/network_tab.py:228
+#: src/bookmarks_manager/ui/network_tab.py:159
 msgid "Share All Bookmarks"
 msgstr "Share All Bookmarks"
 
-#: ui/network_tab.py:114
+#: src/bookmarks_manager/ui/network_tab.py:166
 msgid "Enable Two-Way Sync"
 msgstr "Enable Two-Way Sync"
 
-#: ui/network_tab.py:120 ui/network_tab.py:227
+#: src/bookmarks_manager/ui/network_tab.py:173
 msgid "Share Bookmarks"
 msgstr "Share Bookmarks"
 
-#: ui/network_tab.py:122
+#: src/bookmarks_manager/ui/network_tab.py:175
 msgid "Sync Bookmarks"
 msgstr "Sync Bookmarks"
 
-#: ui/network_tab.py:157
+#: src/bookmarks_manager/ui/network_tab.py:228
 msgid "Please enter a host address"
 msgstr "Please enter a host address"
 
-#: ui/network_tab.py:172 ui/network_tab.py:193
+#: src/bookmarks_manager/ui/network_tab.py:258
 msgid "Connection Error"
 msgstr "Connection Error"
 
-#: ui/network_tab.py:174 ui/network_tab.py:195
+#: src/bookmarks_manager/ui/network_tab.py:261
 msgid "Connection failed"
 msgstr "Connection failed"
 
-#: ui/network_tab.py:181
+#: src/bookmarks_manager/ui/network_tab.py:246
 msgid "Please select an instance to connect to"
 msgstr "Please select an instance to connect to"
 
-#: ui/network_tab.py:218
+#: src/bookmarks_manager/ui/network_tab.py:285
 msgid "No bookmarks to share"
 msgstr "No bookmarks to share"
 
@@ -694,27 +755,27 @@ msgstr ""
 "Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
 "bookmarks."
 
-#: ui/network_tab.py:232
+#: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
 msgstr "Failed to share bookmarks: {0}"
 
-#: ui/network_tab.py:233
+#: src/bookmarks_manager/ui/network_tab.py:329
 msgid "Failed to share bookmarks"
 msgstr "Failed to share bookmarks"
 
-#: ui/network_tab.py:239
+#: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Two-way sync is disabled"
 msgstr "Two-way sync is disabled"
 
-#: ui/network_tab.py:250
+#: src/bookmarks_manager/ui/network_tab.py:358
 msgid "Sync initiated"
 msgstr "Sync initiated"
 
-#: ui/network_tab.py:253
+#: src/bookmarks_manager/ui/network_tab.py:355
 msgid "Failed to sync bookmarks: {0}"
 msgstr "Failed to sync bookmarks: {0}"
 
-#: ui/network_tab.py:254
+#: src/bookmarks_manager/ui/network_tab.py:356
 msgid "Failed to sync bookmarks"
 msgstr "Failed to sync bookmarks"
 
@@ -726,7 +787,9 @@ msgstr "Sync Complete"
 msgid "Successfully synced {0} bookmarks with local collection"
 msgstr "Successfully synced {0} bookmarks with local collection"
 
-#: ui/network_tab.py:294
+#: src/bookmarks_manager/ui/network_tab.py:371
+#: src/bookmarks_manager/ui/network_tab.py:378
+#: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "Bookmarks Received"
 
@@ -742,15 +805,15 @@ msgstr "Failed to process received bookmarks: {0}"
 msgid "Failed to process received bookmarks"
 msgstr "Failed to process received bookmarks"
 
-#: ui/network_tab.py:304
+#: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
 msgstr "Connection lost"
 
-#: ui/network_tab.py:307
+#: src/bookmarks_manager/ui/network_tab.py:436
 msgid "Connection Lost"
 msgstr "Connection Lost"
 
-#: ui/network_tab.py:307
+#: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "The connection to the remote instance was lost"
 
@@ -758,10 +821,412 @@ msgstr "The connection to the remote instance was lost"
 msgid "Error during browser cleanup: {0}"
 msgstr "Error during browser cleanup: {0}"
 
-#: utils/translations.py:45
+#: lib/translations.py:45
 msgid "Switched locale to: {0}"
 msgstr "Switched locale to: {0}"
 
-#: utils/utils.py:28
+#: src/bookmarks_manager/utils/utils.py:28
 msgid "URL normalization failed | URL: {0} | Error: {1}"
 msgstr "URL normalization failed | URL: {0} | Error: {1}"
+
+#: main.py:18
+msgid "Application started - log file: {0}"
+msgstr "Application started - log file: {0}"
+
+#: src/bookmarks_manager/models/browser_bookmarks.py:137
+msgid "Saving is not supported for this browser"
+msgstr "Saving is not supported for this browser"
+
+#: src/bookmarks_manager/models/browser_bookmarks.py:160
+msgid "Saved bookmarks to {0}"
+msgstr "Saved bookmarks to {0}"
+
+#: src/bookmarks_manager/models/browser_bookmarks.py:178
+msgid "Backed up bookmarks to {0}"
+msgstr "Backed up bookmarks to {0}"
+
+#: src/bookmarks_manager/models/browser_bookmarks.py:304
+msgid "Top-level folders cannot be deleted"
+msgstr "Top-level folders cannot be deleted"
+
+#: src/bookmarks_manager/models/browser_parsers.py:74
+#: src/bookmarks_manager/models/browser_parsers.py:229
+msgid "No bookmarks to save"
+msgstr "No bookmarks to save"
+
+#: src/bookmarks_manager/models/browser_parsers.py:390
+msgid "Saving Firefox bookmarks is not supported"
+msgstr "Saving Firefox bookmarks is not supported"
+
+#: src/bookmarks_manager/models/path_manager.py:82
+msgid "Unsupported browser: {0}"
+msgstr "Unsupported browser: {0}"
+
+#: src/bookmarks_manager/models/path_manager.py:86
+msgid "Browser {0} is not supported on {1}"
+msgstr "Browser {0} is not supported on {1}"
+
+#: src/bookmarks_manager/models/path_manager.py:94
+msgid "No Firefox profile found in {0}"
+msgstr "No Firefox profile found in {0}"
+
+#: src/bookmarks_manager/models/network/loop_thread.py:41
+msgid "The network thread has stopped"
+msgstr "The network thread has stopped"
+
+#: src/bookmarks_manager/models/network/loop_thread.py:59
+msgid "Network thread {0} did not stop in time"
+msgstr "Network thread {0} did not stop in time"
+
+#: src/bookmarks_manager/models/network/network_client.py:112
+msgid "Discarded a message from the peer: {0}"
+msgstr "Discarded a message from the peer: {0}"
+
+#: src/bookmarks_manager/models/network/network_client.py:120
+msgid "Connection error: {0}"
+msgstr "Connection error: {0}"
+
+#: src/bookmarks_manager/models/network/network_client.py:143
+msgid "The peer reported an error: {0}"
+msgstr "The peer reported an error: {0}"
+
+#: src/bookmarks_manager/models/network/network_handler.py:94
+msgid "Error in bookmarks received handler: {0}"
+msgstr "Error in bookmarks received handler: {0}"
+
+#: src/bookmarks_manager/models/network/network_handler.py:224
+msgid "WebSocket server stopped"
+msgstr "WebSocket server stopped"
+
+#: src/bookmarks_manager/models/network/network_handler.py:348
+msgid "Invalid message structure"
+msgstr "Invalid message structure"
+
+#: src/bookmarks_manager/models/network/network_handler.py:404
+msgid "Received {0} bookmarks from {1}"
+msgstr "Received {0} bookmarks from {1}"
+
+#: src/bookmarks_manager/models/network/network_handler.py:425
+msgid "Bookmark request from {0} failed: {1}"
+msgstr "Bookmark request from {0} failed: {1}"
+
+#: src/bookmarks_manager/models/network/network_handler.py:429
+msgid "Bookmark request from {0} refused"
+msgstr "Bookmark request from {0} refused"
+
+#: src/bookmarks_manager/models/network/network_handler.py:431
+msgid "Sent {0} bookmarks to {1}"
+msgstr "Sent {0} bookmarks to {1}"
+
+#: src/bookmarks_manager/models/network/network_handler.py:438
+msgid "No connection to peer"
+msgstr "No connection to peer"
+
+#: src/bookmarks_manager/models/network/network_handler.py:465
+#: src/bookmarks_manager/models/network/network_handler.py:473
+msgid "No public key available for peer"
+msgstr "No public key available for peer"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:73
+msgid "Refusing to store a wiped cache over the saved one"
+msgstr "Refusing to store a wiped cache over the saved one"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:82
+msgid "Error storing application cache: {0}"
+msgstr "Error storing application cache: {0}"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:92
+msgid "Unexpected cache structure"
+msgstr "Unexpected cache structure"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:100
+msgid "No cache file found at {0}, creating new cache"
+msgstr "No cache file found at {0}, creating new cache"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:108
+msgid "Failed to load cache from {0}: {1}"
+msgstr "Failed to load cache from {0}: {1}"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:116
+msgid "Failed to rotate cache backups: {0}"
+msgstr "Failed to rotate cache backups: {0}"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:120
+msgid "Loaded cache from backup: {0}"
+msgstr "Loaded cache from backup: {0}"
+
+#: src/bookmarks_manager/persistence/app_info_cache.py:122
+msgid "Failed to load cache from all locations: {0}"
+msgstr "Failed to load cache from all locations: {0}"
+
+#: src/bookmarks_manager/ui/bookmark_picker_dialog.py:21
+msgid "Check the bookmarks or folders to send:"
+msgstr "Check the bookmarks or folders to send:"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:64
+msgid "Filter by name..."
+msgstr "Filter by name..."
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:94
+msgid "Failed to load bookmarks from any browser"
+msgstr "Failed to load bookmarks from any browser"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:191
+#: tests/ui/test_bookmark_tab.py:423
+msgid "{0} matches"
+msgstr "{0} matches"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:299
+#: tests/ui/test_bookmark_tab.py:454
+msgid "Move {0} Items to Folder..."
+msgstr "Move {0} Items to Folder..."
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:302
+#: src/bookmarks_manager/ui/bookmark_tab.py:323
+#: tests/ui/test_bookmark_tab.py:454
+msgid "Select All Matches"
+msgstr "Select All Matches"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:321
+#: tests/ui/test_bookmark_tab.py:272
+msgid "Move to Folder..."
+msgstr "Move to Folder..."
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:341
+msgid ""
+"Not saved: {0} is running. Close it, then use Save All Changes in the Cross-"
+"Browser tab."
+msgstr ""
+"Not saved: {0} is running. Close it, then use Save All Changes in the Cross-"
+"Browser tab."
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:347
+msgid ""
+"Failed to save bookmarks for {0}. The change is kept; use Save All Changes "
+"in the Cross-Browser tab to try again."
+msgstr ""
+"Failed to save bookmarks for {0}. The change is kept; use Save All Changes "
+"in the Cross-Browser tab to try again."
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:349
+msgid "Failed to save bookmarks for {0}"
+msgstr "Failed to save bookmarks for {0}"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:361
+msgid "Failed to update bookmark - missing fields"
+msgstr "Failed to update bookmark - missing fields"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:381
+msgid "Failed to add bookmark"
+msgstr "Failed to add bookmark"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:390
+msgid "Failed to add folder - missing name"
+msgstr "Failed to add folder - missing name"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:394
+msgid "Folder added successfully"
+msgstr "Folder added successfully"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:396
+msgid "Failed to add folder"
+msgstr "Failed to add folder"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:422
+msgid "Move \"{0}\""
+msgstr "Move \"{0}\""
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:423
+msgid "Move {0} Items"
+msgstr "Move {0} Items"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:436
+msgid "Nothing was moved: the items are already there or cannot be moved"
+msgstr "Nothing was moved: the items are already there or cannot be moved"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:444
+#: tests/ui/test_bookmark_tab.py:488
+msgid "Moved {0} items to \"{1}\""
+msgstr "Moved {0} items to \"{1}\""
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:459
+#: tests/ui/test_bookmark_tab.py:308
+msgid "Delete the folder \"{0}\" and the {1} items in it?"
+msgstr "Delete the folder \"{0}\" and the {1} items in it?"
+
+#: src/bookmarks_manager/ui/bookmark_tab.py:461
+msgid "Delete the bookmark \"{0}\"?"
+msgstr "Delete the bookmark \"{0}\"?"
+
+#: src/bookmarks_manager/ui/cross_browser_tab.py:188
+msgid "Save"
+msgstr "Save"
+
+#: src/bookmarks_manager/ui/cross_browser_tab.py:188
+#: tests/ui/test_cross_browser_tab.py:66
+msgid "There are no unsaved changes"
+msgstr "There are no unsaved changes"
+
+#: src/bookmarks_manager/ui/cross_browser_tab.py:202
+#: src/bookmarks_manager/ui/cross_browser_tab.py:203
+#: tests/ui/test_cross_browser_tab.py:79
+msgid "Failed to save changes to: {0}"
+msgstr "Failed to save changes to: {0}"
+
+#: src/bookmarks_manager/ui/cross_browser_tab.py:205
+#: tests/ui/test_cross_browser_tab.py:116
+msgid "Not saved because the browser is running: {0}"
+msgstr "Not saved because the browser is running: {0}"
+
+#: src/bookmarks_manager/ui/folder_picker_dialog.py:24
+msgid "Choose the destination folder:"
+msgstr "Choose the destination folder:"
+
+#: src/bookmarks_manager/ui/folder_picker_dialog.py:27
+msgid "Folders"
+msgstr "Folders"
+
+#: src/bookmarks_manager/ui/folder_picker_dialog.py:35
+msgid "Optional: created inside the chosen folder"
+msgstr "Optional: created inside the chosen folder"
+
+#: src/bookmarks_manager/ui/folder_picker_dialog.py:36
+msgid "New folder:"
+msgstr "New folder:"
+
+#: src/bookmarks_manager/ui/main_window.py:120
+msgid "Loaded bookmarks from {0} browsers"
+msgstr "Loaded bookmarks from {0} browsers"
+
+#: src/bookmarks_manager/ui/main_window.py:132
+msgid "Could not restore the window position: {0}"
+msgstr "Could not restore the window position: {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:141
+msgid "Connect to Selected"
+msgstr "Connect to Selected"
+
+#: src/bookmarks_manager/ui/network_tab.py:233
+msgid "The port must be a number"
+msgstr "The port must be a number"
+
+#: src/bookmarks_manager/ui/network_tab.py:253
+msgid "Connecting to {0}:{1}..."
+msgstr "Connecting to {0}:{1}..."
+
+#: src/bookmarks_manager/ui/network_tab.py:270
+msgid "Connected to {0}"
+msgstr "Connected to {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:292 tests/ui/test_network_tab.py:86
+msgid "Not connected to another instance"
+msgstr "Not connected to another instance"
+
+#: src/bookmarks_manager/ui/network_tab.py:304
+msgid "Share Bookmarks from {0}"
+msgstr "Share Bookmarks from {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:309
+msgid "No bookmarks selected"
+msgstr "No bookmarks selected"
+
+#: src/bookmarks_manager/ui/network_tab.py:332
+msgid "Shared {0} bookmarks"
+msgstr "Shared {0} bookmarks"
+
+#: src/bookmarks_manager/ui/network_tab.py:367
+msgid "another instance"
+msgstr "another instance"
+
+#: src/bookmarks_manager/ui/network_tab.py:372
+msgid ""
+"Received {0} bookmarks from {1}, but the selected browser cannot store them."
+msgstr ""
+"Received {0} bookmarks from {1}, but the selected browser cannot store them."
+
+#: src/bookmarks_manager/ui/network_tab.py:379
+msgid ""
+"{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL is already"
+" there are skipped."
+msgstr ""
+"{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL is already"
+" there are skipped."
+
+#: src/bookmarks_manager/ui/network_tab.py:386
+#: tests/ui/test_network_tab.py:118
+msgid "From {0}"
+msgstr "From {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:390
+msgid "There were no new bookmarks to import"
+msgstr "There were no new bookmarks to import"
+
+#: src/bookmarks_manager/ui/network_tab.py:396
+msgid "Imported {0} bookmarks into the folder \"{1}\""
+msgstr "Imported {0} bookmarks into the folder \"{1}\""
+
+#: src/bookmarks_manager/ui/network_tab.py:401
+msgid "(not saved yet; use Save All Changes in the Cross-Browser tab)"
+msgstr "(not saved yet; use Save All Changes in the Cross-Browser tab)"
+
+#: src/bookmarks_manager/ui/network_tab.py:420
+msgid "Bookmark Request"
+msgstr "Bookmark Request"
+
+#: src/bookmarks_manager/ui/network_tab.py:421
+msgid "{0} asks for your {1} bookmarks ({2}). Send them?"
+msgstr "{0} asks for your {1} bookmarks ({2}). Send them?"
+
+#: src/bookmarks_manager/ui/network_tab.py:443
+#: tests/ui/test_network_tab.py:290
+msgid "The other instance reported: {0}"
+msgstr "The other instance reported: {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:484
+msgid "Error during network cleanup: {0}"
+msgstr "Error during network cleanup: {0}"
+
+#: src/bookmarks_manager/ui/network_tab.py:491
+msgid "The bookmark request was refused"
+msgstr "The bookmark request was refused"
+
+#: src/bookmarks_manager/ui/network_tab.py:492
+msgid "The bookmarks sent were not in a valid format"
+msgstr "The bookmarks sent were not in a valid format"
+
+#: src/bookmarks_manager/ui/network_tab.py:493
+msgid "The other instance did not understand the request"
+msgstr "The other instance did not understand the request"
+
+#: src/bookmarks_manager/ui/network_tab.py:500
+msgid "The operation was cancelled"
+msgstr "The operation was cancelled"
+
+#: src/bookmarks_manager/ui/save_confirmation.py:24
+msgid ""
+"{0} appears to be running and may overwrite the changes saved now with its own copy of the bookmarks.\n"
+"\n"
+"Save anyway? Choose No to keep the window open and close {0} first."
+msgstr ""
+"{0} appears to be running and may overwrite the changes saved now with its own copy of the bookmarks.\n"
+"\n"
+"Save anyway? Choose No to keep the window open and close {0} first."
+
+#: src/bookmarks_manager/ui/save_confirmation.py:28
+msgid ""
+"{0} appears to be running and may overwrite the changes saved now with its own copy of the bookmarks.\n"
+"\n"
+"Save anyway? Choose No to keep the change unsaved until {0} is closed."
+msgstr ""
+"{0} appears to be running and may overwrite the changes saved now with its own copy of the bookmarks.\n"
+"\n"
+"Save anyway? Choose No to keep the change unsaved until {0} is closed."
+
+#: src/bookmarks_manager/ui/save_confirmation.py:33
+#: tests/ui/test_cross_browser_tab.py:113
+msgid "{0} is running"
+msgstr "{0} is running"
+
+#: src/bookmarks_manager/ui/save_confirmation.py:38
+msgid "Saving while the browser is running"
+msgstr "Saving while the browser is running"
