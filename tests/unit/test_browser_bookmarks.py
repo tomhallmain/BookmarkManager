@@ -491,3 +491,109 @@ def test_edit_bookmark_updates_modified_at(chrome):
     chrome.edit_bookmark(example, "Example", "https://renamed.example/")
 
     assert example.modified_at > datetime(2000, 1, 1)
+
+
+# --- Moving -------------------------------------------------------------------------
+
+def titles(folder):
+    return [c.title for c in folder.children]
+
+
+def test_move_bookmarks_into_folder(chrome):
+    root = chrome.root_folder
+    other = find_by_title(root, "Other Bookmarks")
+    ids = [find_by_title(root, t).id for t in ("Python Docs", "Example")]
+
+    assert chrome.move_items(ids, other.id) == 2
+
+    assert titles(other) == ["Python Docs", "Example"]
+    assert titles(find_by_title(root, "Bookmarks Bar")) == ["Dev"]
+    assert titles(find_by_title(root, "Dev")) == []
+    assert all(c.parent_id == other.id for c in other.children)
+    assert chrome.is_modified
+
+
+def test_move_skips_what_cannot_move(chrome):
+    root = chrome.root_folder
+    bar, dev = find_by_title(root, "Bookmarks Bar"), find_by_title(root, "Dev")
+    example = find_by_title(root, "Example")
+
+    assert chrome.move_items([example.id], bar.id) == 0          # already there
+    assert chrome.move_items([bar.id], dev.id) == 0              # top-level folder
+    assert chrome.move_items([dev.id], dev.id) == 0              # into itself
+    assert chrome.move_items(["no-such-id"], dev.id) == 0
+    assert chrome.move_items([example.id], example.id) == 0      # target not a folder
+    assert not chrome.is_modified
+
+
+def test_folder_cannot_move_below_itself(chrome):
+    root = chrome.root_folder
+    dev = find_by_title(root, "Dev")
+    inner = chrome.add_folder("Inner", dev.id)
+    chrome.is_modified = False
+
+    assert chrome.move_items([dev.id], inner.id) == 0
+    assert not chrome.is_modified
+
+
+def test_items_inside_a_moved_folder_move_with_it(chrome):
+    root = chrome.root_folder
+    other = find_by_title(root, "Other Bookmarks")
+    dev, docs = find_by_title(root, "Dev"), find_by_title(root, "Python Docs")
+
+    assert chrome.move_items([docs.id, dev.id], other.id) == 1
+
+    assert titles(other) == ["Dev"]
+    assert titles(find_by_title(root, "Dev")) == ["Python Docs"]
+
+
+def test_chrome_move_save_reload_keeps_identity(chrome, chrome_file, linux_paths):
+    root = chrome.root_folder
+    chrome.move_items([find_by_title(root, "Python Docs").id],
+                      find_by_title(root, "Other Bookmarks").id)
+
+    assert chrome.save_bookmarks()
+
+    data = json.loads(chrome_file.read_text(encoding="utf-8"))
+    other = data["roots"]["other"]["children"]
+    assert [(n["name"], n["guid"], n["id"]) for n in other] == [("Python Docs", "guid-docs", "7")]
+    dev = data["roots"]["bookmark_bar"]["children"][1]
+    assert dev["children"] == []
+    reloaded = BrowserBookmarks(BrowserType.CHROME, linux_paths)
+    assert reloaded.load_browser_bookmarks()
+    assert titles(find_by_title(reloaded.root_folder, "Other Bookmarks")) == ["Python Docs"]
+
+
+def test_safari_move_save_reload(safari, safari_file):
+    root = safari.root_folder
+    safari.move_items([find_by_title(root, "Apple").id], find_by_title(root, "BookmarksMenu").id)
+
+    assert safari.save_bookmarks()
+
+    with open(safari_file, "rb") as f:
+        data = plistlib.load(f)
+    bar, menu = data["Children"]
+    assert bar["Children"] == []
+    assert [(c["URIDictionary"]["title"], c["WebBookmarkUUID"]) for c in menu["Children"]] == \
+        [("Apple", "uuid-apple")]
+
+
+def test_safari_reading_list_takes_no_moves(darwin_paths, safari_file):
+    data = safari_bookmarks_data()
+    data["Children"].append({
+        "WebBookmarkType": "WebBookmarkTypeList", "WebBookmarkUUID": "uuid-rl",
+        "Title": "com.apple.ReadingList",
+        "Children": [{"WebBookmarkType": "WebBookmarkTypeLeaf", "WebBookmarkUUID": "uuid-later",
+                      "URLString": "https://later.example/",
+                      "URIDictionary": {"title": "Later"},
+                      "ReadingList": {"PreviewText": "..."}}]})
+    _write_plist(safari_file, data)
+    safari = BrowserBookmarks(BrowserType.SAFARI, darwin_paths)
+    assert safari.load_browser_bookmarks()
+    root = safari.root_folder
+    reading_list = find_by_title(root, "com.apple.ReadingList")
+    menu = find_by_title(root, "BookmarksMenu")
+
+    assert safari.is_reading_list(reading_list)
+    assert safari.move_items([find_by_title(root, "Apple").id], reading_list.id) == 0
+    assert safari.move_items([find_by_title(root, "Later").id], menu.id) == 0

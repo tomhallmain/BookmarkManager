@@ -1,10 +1,10 @@
 import webbrowser
-from typing import Optional
+from typing import List, Optional
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
                                QLabel, QTreeWidget, QTreeWidgetItem, QMenu,
                                QInputDialog, QDialog, QComboBox, QMessageBox,
-                               QStyle)
+                               QStyle, QLineEdit, QAbstractItemView)
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 
@@ -12,22 +12,29 @@ from bookmarks_manager.models.bookmark_manager import BookmarkManager
 from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
 from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
 from bookmarks_manager.ui.bookmark_dialog import BookmarkDialog
+from bookmarks_manager.ui.folder_picker_dialog import FolderPickerDialog
 from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
 from bookmarks_manager.persistence.app_info_cache import app_info_cache
 from lib.logger import logger
 from lib.translations import _
 
 
-# app_info_cache key of the browser selected in the combo box.
+# app_info_cache keys: the browser selected in the combo box, and per
+# browser the folder bookmarks were last moved to.
 BROWSER_KEY = "bookmark_tab_browser"
+MOVE_TARGETS_KEY = "move_target_folders"
 
 
 class BookmarkTab(QWidget):
-    """Tree of one browser's bookmarks, with add/edit/delete.
+    """Tree of one browser's bookmarks, with add/edit/delete/move.
 
     The tree shows the in-memory model. Only Refresh reads the file again;
     every action changes the model, saves, and redraws the tree, keeping the
     expanded folders and the selection.
+
+    The filter field hides items whose title does not contain its text.
+    Folders holding matches stay visible and expanded but cannot be
+    selected, so selecting everything (Ctrl+A) selects only the matches.
     """
     status_message = Signal(str, bool)  # message, is_error
 
@@ -52,9 +59,20 @@ class BookmarkTab(QWidget):
         browser_layout.addWidget(refresh_button)
         layout.addLayout(browser_layout)
 
+        filter_layout = QHBoxLayout()
+        self.filter_input = QLineEdit()
+        self.filter_input.setPlaceholderText(_("Filter by name..."))
+        self.filter_input.setClearButtonEnabled(True)
+        self.filter_input.textChanged.connect(self.apply_filter)
+        self.match_label = QLabel()
+        filter_layout.addWidget(self.filter_input)
+        filter_layout.addWidget(self.match_label)
+        layout.addLayout(filter_layout)
+
         # Bookmark tree
         self.tree = QTreeWidget()
         self.tree.setHeaderLabel(_("Bookmarks"))
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.show_context_menu)
         layout.addWidget(self.tree)
@@ -140,6 +158,62 @@ class BookmarkTab(QWidget):
         self.populate_tree(browser_instance.root_folder)
         self._shown_browser = browser
         self._restore_tree_state(expanded, selected)
+        self.apply_filter()
+
+    def apply_filter(self):
+        """Show the items whose title contains the filter text, and the
+        folders on the way to them."""
+        query = self.filter_input.text().strip().lower()
+        matches = 0
+
+        def visit(item) -> bool:
+            nonlocal matches
+            match = bool(query) and query in item.text(0).lower()
+            matches += match
+            child_visible = False
+            for i in range(item.childCount()):
+                if visit(item.child(i)):
+                    child_visible = True
+            visible = not query or match or child_visible
+            item.setHidden(not visible)
+            selectable = not query or match
+            flags = item.flags()
+            item.setFlags(flags | Qt.ItemFlag.ItemIsSelectable if selectable
+                          else flags & ~Qt.ItemFlag.ItemIsSelectable)
+            if not selectable or not visible:
+                item.setSelected(False)
+            if query and child_visible:
+                item.setExpanded(True)
+            return visible
+
+        for i in range(self.tree.topLevelItemCount()):
+            visit(self.tree.topLevelItem(i))
+        self.match_label.setText(_("{0} matches").format(matches) if query else "")
+
+    def matching_items(self) -> List[QTreeWidgetItem]:
+        """The items the filter matches; empty without a filter."""
+        if not self.filter_input.text().strip():
+            return []
+        return [i for i in self._tree_items()
+                if not i.isHidden() and i.flags() & Qt.ItemFlag.ItemIsSelectable]
+
+    def select_all_matches(self):
+        self.tree.clearSelection()
+        for item in self.matching_items():
+            item.setSelected(True)
+
+    def selected_ids(self) -> List[str]:
+        """Ids of the selected items that are visible, in tree order."""
+        selected = {id(i) for i in self.tree.selectedItems()}
+        return [i.data(0, Qt.UserRole) for i in self._tree_items_in_order()
+                if id(i) in selected and not i.isHidden()]
+
+    def _tree_items_in_order(self):
+        stack = [self.tree.topLevelItem(i) for i in reversed(range(self.tree.topLevelItemCount()))]
+        while stack:
+            item = stack.pop()
+            yield item
+            stack.extend(item.child(i) for i in reversed(range(item.childCount())))
 
     def _tree_state(self):
         expanded, selected = set(), None
@@ -184,19 +258,24 @@ class BookmarkTab(QWidget):
                 item.setIcon(0, bookmark_icon)
 
     def show_context_menu(self, position):
-        """Show the context menu for the item under `position`."""
+        """Show the context menu for the item under `position`, or for the
+        whole selection if that item is part of it."""
         item = self.tree.itemAt(position)
         if not item:
             return
-        menu = self.build_context_menu(item.data(0, Qt.UserRole))
+        item_id = item.data(0, Qt.UserRole)
+        selected = self.selected_ids() if item.isSelected() else [item_id]
+        menu = self.build_context_menu(item_id, selected)
         if menu is not None:
             menu.exec_(self.tree.mapToGlobal(position))
             menu.deleteLater()
 
-    def build_context_menu(self, item_id: str) -> Optional[QMenu]:
-        """The context menu for the item with `item_id`, or None when there is
+    def build_context_menu(self, item_id: str,
+                           selected_ids: Optional[List[str]] = None) -> Optional[QMenu]:
+        """The context menu for the item with `item_id`, or for all of
+        `selected_ids` when more than one is selected; None when there is
         nothing to offer. Browsers that cannot be saved get no edit actions,
-        and top-level folders cannot be deleted."""
+        and top-level folders cannot be deleted or moved."""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         if not browser_instance or not browser_instance.root_folder:
             return None
@@ -204,7 +283,8 @@ class BookmarkTab(QWidget):
         if bookmark_item is None:
             return None
         editable = browser_instance.can_save
-        if isinstance(bookmark_item, BookmarkFolder) and not editable:
+        if not editable and (isinstance(bookmark_item, BookmarkFolder)
+                             or (selected_ids and len(selected_ids) > 1)):
             return None
 
         menu = QMenu(self)
@@ -213,6 +293,14 @@ class BookmarkTab(QWidget):
             action = QAction(text, menu)
             action.triggered.connect(handler)
             menu.addAction(action)
+
+        if selected_ids and len(selected_ids) > 1:
+            ids = list(selected_ids)
+            add_action(_("Move {0} Items to Folder...").format(len(ids)),
+                       lambda: self.move_items(ids))
+            if self.matching_items():
+                add_action(_("Select All Matches"), self.select_all_matches)
+            return menu
 
         if isinstance(bookmark_item, Bookmark):
             add_action(_("Open in Browser"), lambda: self.open_bookmark(bookmark_item))
@@ -224,6 +312,15 @@ class BookmarkTab(QWidget):
             add_action(_("Add Folder"), lambda: self.add_folder(item_id))
             if not browser_instance.is_root_folder(bookmark_item):
                 add_action(_("Delete"), lambda: self.delete_bookmark(item_id))
+        if editable:
+            movable = not browser_instance.is_root_folder(bookmark_item)
+            has_matches = bool(self.matching_items())
+            if movable or has_matches:
+                menu.addSeparator()
+            if movable:
+                add_action(_("Move to Folder..."), lambda: self.move_items([item_id]))
+            if has_matches:
+                add_action(_("Select All Matches"), self.select_all_matches)
         return menu
 
     def open_bookmark(self, bookmark: Bookmark):
@@ -297,6 +394,54 @@ class BookmarkTab(QWidget):
             self._save_and_show(browser_instance, _("Folder added successfully"))
         else:
             self.status_message.emit(_("Failed to add folder"), True)
+
+    def move_items(self, item_ids: List[str]):
+        """Ask for a destination folder (optionally a new one inside it)
+        and move the items there."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if not browser_instance or not browser_instance.root_folder or not browser_instance.can_save:
+            return
+        root = browser_instance.root_folder
+        items = [root.find_child(i) for i in item_ids]
+        items = [i for i in items if i is not None]
+        if not items:
+            return
+        browser = browser_instance.browser_type.value
+        # A folder cannot go into itself; the Reading List takes no moves.
+        disabled = {i.id for i in items if isinstance(i, BookmarkFolder)}
+        stack = list(root.children)
+        while stack:
+            folder = stack.pop()
+            if isinstance(folder, BookmarkFolder):
+                if browser_instance.is_reading_list(folder):
+                    disabled.add(folder.id)
+                stack.extend(folder.children)
+        last_targets = app_info_cache.get(MOVE_TARGETS_KEY)
+        last_target = last_targets.get(browser) if isinstance(last_targets, dict) else None
+
+        title = (_("Move \"{0}\"").format(items[0].title) if len(items) == 1
+                 else _("Move {0} Items").format(len(items)))
+        dialog = FolderPickerDialog(self, root, title, disabled, last_target)
+        if dialog.exec() != QDialog.Accepted or dialog.target_id() is None:
+            return
+
+        target_id = dialog.target_id()
+        new_title = dialog.new_folder_title()
+        if new_title:
+            target = browser_instance.add_folder(new_title, target_id)
+        else:
+            target = root.find_child(target_id)
+        moved = browser_instance.move_items([i.id for i in items], target.id)
+        if not moved and not new_title:
+            self.status_message.emit(_("Nothing was moved: the items are already there "
+                                       "or cannot be moved"), True)
+            return
+
+        targets = dict(last_targets) if isinstance(last_targets, dict) else {}
+        targets[browser] = target.id
+        app_info_cache.set(MOVE_TARGETS_KEY, targets)
+        self._save_and_show(browser_instance,
+                            _("Moved {0} items to \"{1}\"").format(moved, target.title))
 
     def delete_bookmark(self, item_id: str):
         """Delete a bookmark or folder after asking"""

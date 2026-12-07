@@ -1,4 +1,5 @@
 """BookmarkTab against isolated browser files (no MainWindow)."""
+import json
 import plistlib
 
 import pytest
@@ -251,9 +252,9 @@ def test_declined_edit_is_marked_modified(safari_tab, safari_file, running_proce
 
 # --- Context menu ----------------------------------------------------------------
 
-def menu_texts(tab, item):
-    menu = tab.build_context_menu(item.id)
-    return None if menu is None else [a.text() for a in menu.actions()]
+def menu_texts(tab, item, selected=None):
+    menu = tab.build_context_menu(item.id, selected)
+    return None if menu is None else [a.text() for a in menu.actions() if not a.isSeparator()]
 
 
 def test_root_folder_menu_has_no_delete(chrome_tab):
@@ -267,7 +268,8 @@ def test_root_folder_menu_has_no_delete(chrome_tab):
 def test_bookmark_menu_offers_open_edit_delete(chrome_tab):
     example = find_by_title(model_root(chrome_tab), "Example")
 
-    assert menu_texts(chrome_tab, example) == [_("Open in Browser"), _("Edit"), _("Delete")]
+    assert menu_texts(chrome_tab, example) == [
+        _("Open in Browser"), _("Edit"), _("Delete"), _("Move to Folder...")]
 
 
 def test_read_only_browser_menu_only_opens(qtbot, linux_paths, firefox_file):
@@ -399,3 +401,140 @@ def test_unavailable_remembered_browser_falls_back(qtbot, mixed_manager):
     qtbot.addWidget(tab)
 
     assert tab.browser_combo.currentText() == "Safari"
+
+
+# --- Filtering and moving ------------------------------------------------------------
+
+def visible_titles(tab):
+    return [i.text(0) for i in tree_items(tab.tree) if not i.isHidden()]
+
+
+def selectable(item):
+    return bool(item.flags() & Qt.ItemFlag.ItemIsSelectable)
+
+
+def test_filter_shows_matches_and_their_folders(chrome_tab):
+    chrome_tab.filter_input.setText("PYTHON")
+
+    assert visible_titles(chrome_tab) == ["Bookmarks Bar", "Dev", "Python Docs"]
+    assert selectable(tree_item(chrome_tab, "Python Docs"))
+    assert not selectable(tree_item(chrome_tab, "Dev"))
+    assert tree_item(chrome_tab, "Dev").isExpanded()
+    assert chrome_tab.match_label.text() == _("{0} matches").format(1)
+
+
+def test_clearing_the_filter_shows_everything(chrome_tab):
+    chrome_tab.filter_input.setText("python")
+    chrome_tab.filter_input.clear()
+
+    assert len(visible_titles(chrome_tab)) == len(list(tree_items(chrome_tab.tree)))
+    assert all(selectable(i) for i in tree_items(chrome_tab.tree))
+    assert chrome_tab.match_label.text() == ""
+
+
+def test_select_all_selects_only_matches(chrome_tab):
+    chrome_tab.filter_input.setText("p")  # Example, Python Docs
+
+    chrome_tab.tree.selectAll()
+    by_qt = chrome_tab.selected_ids()
+    chrome_tab.tree.clearSelection()
+    chrome_tab.select_all_matches()
+
+    expected = [find_by_title(model_root(chrome_tab), t).id for t in ("Example", "Python Docs")]
+    assert by_qt == expected
+    assert chrome_tab.selected_ids() == expected
+
+
+def test_selection_menu_offers_move(chrome_tab):
+    chrome_tab.filter_input.setText("p")
+    root = model_root(chrome_tab)
+    example, docs = find_by_title(root, "Example"), find_by_title(root, "Python Docs")
+
+    assert menu_texts(chrome_tab, example, [example.id, docs.id]) == [
+        _("Move {0} Items to Folder...").format(2), _("Select All Matches")]
+
+
+def test_read_only_browser_offers_no_move(qtbot, linux_paths, firefox_file):
+    from bookmarks_manager.models.bookmark_manager import BookmarkManager
+    tab = BookmarkTab(BookmarkManager(path_manager=linux_paths))
+    qtbot.addWidget(tab)
+    first, second = tab.bookmark_manager.get_current_browser_instance().get_all_bookmarks()[:2]
+
+    assert menu_texts(tab, first, [first.id, second.id]) is None
+
+
+def choose_folder(title, new_folder=""):
+    def fill(dialog):
+        item = next(i for i in dialog.items() if i.text(0) == title)
+        dialog.tree.setCurrentItem(item)
+        dialog.new_folder_input.setText(new_folder)
+    return fill
+
+
+def saved_chrome(chrome_file):
+    return json.loads(chrome_file.read_text(encoding="utf-8"))["roots"]
+
+
+def test_move_selected_matches_saves(chrome_tab, chrome_file, monkeypatch):
+    messages = record_status(chrome_tab)
+    chrome_tab.filter_input.setText("p")
+    chrome_tab.select_all_matches()
+    accept_dialogs(monkeypatch, before_accept=choose_folder("Other Bookmarks"))
+
+    chrome_tab.move_items(chrome_tab.selected_ids())
+
+    roots = saved_chrome(chrome_file)
+    assert [n["name"] for n in roots["other"]["children"]] == ["Example", "Python Docs"]
+    assert messages[-1] == (_("Moved {0} items to \"{1}\"").format(2, "Other Bookmarks"), False)
+    # The filter still applies to the redrawn tree.
+    assert visible_titles(chrome_tab) == ["Other Bookmarks", "Example", "Python Docs"]
+
+
+def test_move_into_new_folder(chrome_tab, chrome_file, monkeypatch):
+    example = find_by_title(model_root(chrome_tab), "Example")
+    accept_dialogs(monkeypatch, before_accept=choose_folder("Other Bookmarks", " Grouped "))
+
+    chrome_tab.move_items([example.id])
+
+    other = saved_chrome(chrome_file)["other"]["children"]
+    assert [(n["name"], [c["name"] for c in n["children"]]) for n in other] == \
+        [("Grouped", ["Example"])]
+
+
+def test_cancelled_move_changes_nothing(chrome_tab, chrome_file):
+    before = chrome_file.read_bytes()
+    example = find_by_title(model_root(chrome_tab), "Example")
+
+    chrome_tab.move_items([example.id])  # the modal guard rejects the dialog
+
+    assert chrome_file.read_bytes() == before
+    assert not chrome_tab.bookmark_manager.is_modified
+
+
+def test_last_destination_is_preselected(chrome_tab, monkeypatch):
+    root = model_root(chrome_tab)
+    other = find_by_title(root, "Other Bookmarks")
+    accept_dialogs(monkeypatch, before_accept=choose_folder("Other Bookmarks"))
+    chrome_tab.move_items([find_by_title(root, "Example").id])
+    preselected = []
+    accept_dialogs(monkeypatch, before_accept=lambda dialog: preselected.append(dialog.target_id()))
+
+    chrome_tab.move_items([find_by_title(root, "Python Docs").id])
+
+    assert preselected == [other.id]
+
+
+def test_folder_cannot_be_chosen_as_its_own_destination(chrome_tab, monkeypatch):
+    dev = find_by_title(model_root(chrome_tab), "Dev")
+    # A subfolder of Dev, which must be disabled too.
+    chrome_tab.bookmark_manager.get_current_browser_instance().add_folder("Inner", dev.id)
+    disabled = {}
+
+    def inspect(dialog):
+        disabled.update({i.text(0): i.isDisabled() for i in dialog.items()})
+
+    accept_dialogs(monkeypatch, before_accept=inspect)
+    chrome_tab.move_items([dev.id])
+
+    assert disabled == {"Bookmarks Bar": False, "Dev": True, "Inner": True,
+                        "Other Bookmarks": False, "Mobile Bookmarks": False}

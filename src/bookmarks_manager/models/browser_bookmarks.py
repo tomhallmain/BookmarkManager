@@ -234,6 +234,68 @@ class BrowserBookmarks:
                     return child.id
         return None
 
+    def is_reading_list(self, folder) -> bool:
+        """Whether `folder` is Safari's Reading List. Its items carry reading
+        list data the app does not manage, so nothing is moved in or out."""
+        return (self.browser_type == BrowserType.SAFARI and isinstance(folder, BookmarkFolder)
+                and isinstance(folder.source, dict)
+                and folder.source.get('Title') == "com.apple.ReadingList")
+
+    def _parents(self) -> Dict[int, BookmarkFolder]:
+        """Each item's parent folder, keyed by id() of the item."""
+        parents, stack = {}, [self.root_folder]
+        while stack:
+            folder = stack.pop()
+            for child in folder.children:
+                parents[id(child)] = folder
+                if isinstance(child, BookmarkFolder):
+                    stack.append(child)
+        return parents
+
+    def move_items(self, item_ids: List[str], target_folder_id: str) -> int:
+        """Move the items to the end of the target folder, in the given
+        order. Returns how many were moved.
+
+        Skipped: unknown ids, top-level folders, items already directly in
+        the target, items inside another moved folder (they move with it),
+        a folder into itself or below itself, and anything in or into
+        Safari's Reading List."""
+        if not self.root_folder:
+            return 0
+        target = self.root_folder.find_child(target_folder_id)
+        if not isinstance(target, BookmarkFolder) or self.is_reading_list(target):
+            return 0
+        parents = self._parents()
+
+        def ancestors(item):
+            parent = parents.get(id(item))
+            while parent is not None:
+                yield parent
+                parent = parents.get(id(parent))
+
+        items = [self.root_folder.find_child(i) for i in dict.fromkeys(item_ids)]
+        items = [i for i in items if i is not None]
+        chosen = {id(i) for i in items}
+        target_line = [target] + list(ancestors(target))
+
+        moved = 0
+        for item in items:
+            item_ancestors = list(ancestors(item))
+            if (self.is_root_folder(item)
+                    or parents.get(id(item)) is target
+                    or any(id(a) in chosen for a in item_ancestors)
+                    or any(item is t for t in target_line)
+                    or any(self.is_reading_list(a) for a in item_ancestors)):
+                continue
+            parent = parents[id(item)]
+            parent.children = [c for c in parent.children if c is not item]
+            parent.modified_at = datetime.now()
+            target.add_child(item)
+            moved += 1
+        if moved:
+            self.is_modified = True
+        return moved
+
     def delete_item(self, item_id: str) -> bool:
         """Delete a bookmark or folder by its ID. Root folders are refused."""
         if not self.root_folder:
