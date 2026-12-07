@@ -50,11 +50,6 @@ def test_startup_shows_bookmarks_in_every_tab(qtbot, host_chrome_file):
     assert [i.text(0) for i in tree_items(win.cross_browser_tab.search_results)] == ["Python Docs"]
 
 
-@pytest.mark.xfail(
-    reason="Startup parses each browser several times: has_valid_bookmark_path, "
-           "BookmarkTab, CrossBrowserTab.__init__ and MainWindow's "
-           "QTimer.singleShot each load",
-)
 def test_startup_loads_each_browser_once(qtbot, host_chrome_file, load_calls):
     win = MainWindow()
     qtbot.addWidget(win)
@@ -63,10 +58,6 @@ def test_startup_loads_each_browser_once(qtbot, host_chrome_file, load_calls):
     assert load_calls == [BrowserType.CHROME]
 
 
-@pytest.mark.xfail(
-    reason="MainWindow.closeEvent does not stop NetworkTab's ServiceBrowser; "
-           "NetworkTab.closeEvent never fires for a tab page",
-)
 def test_close_stops_service_browser(qtbot, host_chrome_file):
     win = MainWindow()
     qtbot.addWidget(win)
@@ -101,3 +92,20 @@ def test_close_with_running_browser_declined_keeps_window_open(
     assert host_chrome_file.read_bytes() == before
     # Let qtbot's teardown close the window without asking again.
     instance.is_modified = False
+
+
+def test_cross_browser_reload_redraws_bookmarks_tab(qtbot, host_chrome_file):
+    from PySide6.QtCore import Qt
+    win = MainWindow()
+    qtbot.addWidget(win)
+    data = json.loads(host_chrome_file.read_text(encoding="utf-8"))
+    data["roots"]["bookmark_bar"]["children"][0]["name"] = "Changed on disk"
+    host_chrome_file.write_text(json.dumps(data), encoding="utf-8")
+
+    win.cross_browser_tab.load_all_browsers()
+
+    tree = win.bookmark_tab.tree
+    assert "Changed on disk" in {item.text(0) for item in tree_items(tree)}
+    root = win.bookmark_manager.get_current_browser_instance().root_folder
+    assert all(root.find_child(item.data(0, Qt.UserRole)) is not None
+               for item in tree_items(tree))

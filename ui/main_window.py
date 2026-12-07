@@ -17,53 +17,12 @@ from utils.translations import _
 from ui.network_tab import NetworkTab
 from ui.bookmark_tab import BookmarkTab
 from ui.save_confirmation import confirm_save_while_running
+from models.network.loop_thread import LoopThread
 from models.network.network_handler import NetworkHandler
 from ui.app_style import AppStyle
-import asyncio
 import threading
 
 ## TODO add a way to access bookmarks from other computers on the same network or via HFS etc
-
-class BookmarkDialog(QDialog):
-    """Dialog for adding/editing bookmarks"""
-    def __init__(self, parent=None, bookmark=None):
-        super().__init__(parent)
-        self.bookmark = bookmark
-        self.setWindowTitle(_("Add Bookmark") if not bookmark else _("Edit Bookmark"))
-        
-        layout = QFormLayout(self)
-        
-        # Title field
-        self.title_input = QLineEdit()
-        self.title_input.setText(bookmark.title if bookmark else "")
-        layout.addRow(_("Title:"), self.title_input)
-        
-        # URL field
-        self.url_input = QLineEdit()
-        self.url_input.setText(bookmark.url if bookmark else "")
-        layout.addRow(_("URL:"), self.url_input)
-        
-        # Description field
-        self.description_input = QLineEdit()
-        self.description_input.setText(bookmark.description if bookmark and bookmark.description else "")
-        layout.addRow(_("Description:"), self.description_input)
-        
-        # Buttons
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Ok | 
-            QDialogButtonBox.Cancel
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addRow(buttons)
-    
-    def get_bookmark_data(self):
-        """Get the bookmark data from the dialog inputs"""
-        return {
-            'title': self.title_input.text(),
-            'url': self.url_input.text(),
-            'description': self.description_input.text()
-        }
 
 class MainWindow(QMainWindow):
     # Define a signal for status messages
@@ -126,30 +85,29 @@ class MainWindow(QMainWindow):
         self.bookmark_tab.status_message.connect(self.show_status)
         self.network_tab.network_status.connect(self.show_network_status)
         self.cross_browser_tab.status_message.connect(self.show_status)
+        self.cross_browser_tab.bookmarks_reloaded.connect(self.bookmark_tab.show_current_browser)
+        self.network_tab.bookmarks_imported.connect(self.bookmark_tab.show_current_browser)
         
         layout.addWidget(self.tab_widget)
         
-        # Start network handler in a separate thread
-        self.network_thread = threading.Thread(target=self._run_network_handler)
-        self.network_thread.daemon = True
-        self.network_thread.start()
+        # The handler serves on its own loop thread until closeEvent stops it.
+        self.network_thread = LoopThread("network-handler").start()
+        self.network_thread.submit(self.network_handler.start()).add_done_callback(
+            self._network_handler_ended)
         
-        # Show initial loading status
-        self.show_status(_("Loading bookmarks..."), False)
+        # BookmarkTab loaded the browsers while being built.
+        loaded = [b for b in self.bookmark_manager.load_supported_browsers()
+                  if self.bookmark_manager.get_browser_instance(b).root_folder is not None]
+        if loaded:
+            self.show_status(_("Loaded bookmarks from {0} browsers").format(len(loaded)), False)
+        else:
+            self.show_status(_("No bookmarks were loaded"), True)
         
-        # Load bookmarks after a short delay to ensure UI is ready
-        QTimer.singleShot(100, self.cross_browser_tab.load_all_browsers)
-        
-    def _run_network_handler(self):
-        """Run the network handler in a separate thread"""
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(self.network_handler.start())
-        except Exception as e:
-            logger.error(_("Error in network handler: {0}").format(e), browser="MainWindow")
-        finally:
-            loop.close()
+    def _network_handler_ended(self, future):
+        """Runs on the handler's thread when start() returns."""
+        if not future.cancelled() and future.exception() is not None:
+            logger.error(_("Error in network handler: {0}").format(future.exception()),
+                         browser="MainWindow")
             
     def closeEvent(self, event):
         """Handle window close event"""
@@ -160,12 +118,14 @@ class MainWindow(QMainWindow):
             return
 
         logger.info(_("Main window closing, cleaning up resources"))
+        self.network_tab.cleanup()
         
-        # Stop network handler in a separate thread
-        stop_thread = threading.Thread(target=self._stop_network_handler)
-        stop_thread.daemon = True
-        stop_thread.start()
-        stop_thread.join(timeout=5)  # Wait up to 5 seconds for cleanup
+        if self.network_thread.is_alive():  # a second close finds it stopped
+            try:
+                self.network_thread.run(self.network_handler.stop(), timeout=5)
+            except Exception as e:
+                logger.error(_("Error stopping network handler: {0}").format(e), browser="MainWindow")
+            self.network_thread.stop()
         
         if modified:
             logger.info(_("Saving modified bookmarks before closing"))
@@ -173,17 +133,6 @@ class MainWindow(QMainWindow):
         
         event.accept()
         
-    def _stop_network_handler(self):
-        """Stop the network handler in a separate thread"""
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(self.network_handler.stop())
-        except Exception as e:
-            logger.error(_("Error stopping network handler: {0}").format(e), browser="MainWindow")
-        finally:
-            loop.close()
-
     def show_status(self, message: str, is_error: bool = False):
         """Show a status message in the status label"""
         logger.debug(f"Showing status message: {message} (error: {is_error})")

@@ -1,11 +1,13 @@
 import asyncio
+import concurrent.futures
 from collections import defaultdict
 from datetime import datetime, timedelta
 import hmac
 import hashlib
 import json
 import socket
-from typing import Dict, List, Callable
+import threading
+from typing import Any, Callable, Dict, List, Optional
 
 from nacl.public import PrivateKey, PublicKey, Box
 from nacl.encoding import Base64Encoder
@@ -15,14 +17,31 @@ from zeroconf import ServiceInfo, Zeroconf
 
 from utils.logger import logger
 from utils.translations import _
-from models.network.network_events import ServiceDiscoveredEvent, ConnectionStatusEvent
+from models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
+                                           NetworkCallType)
+
+# Called on the handler's loop thread with (call type, peer address); the
+# future resolves to the bookmark dicts to send, or None to refuse.
+BookmarkProvider = Callable[[NetworkCallType, str], concurrent.futures.Future]
+# How long a peer's request may wait for the local user to answer.
+REQUEST_TIMEOUT = 120  # seconds
+
 
 class NetworkHandler:
-    def __init__(self, port: int = 8765):
+    """Server side: accepts connections from other instances' NetworkClient.
+
+    `start()` serves until `stop()`; both must run on the same event loop
+    (MainWindow uses a LoopThread). Shared bookmarks go to the handlers
+    added with `add_bookmarks_received_handler`; bookmark requests are
+    answered through `bookmark_provider`, and refused if it is not set.
+    """
+
+    def __init__(self, port: int = 8765, host: str = "0.0.0.0"):
         self.port = port
+        self.host = host
         self.private_key = PrivateKey.generate()
         self.public_key = self.private_key.public_key
-        self.connections: Dict[str, websockets.WebSocketServerProtocol] = {}
+        self.connections: Dict[str, Any] = {}
         self.peer_keys: Dict[str, PublicKey] = {}
         self.connection_states: Dict[str, Dict] = {}  # address -> state info
         self.zeroconf = Zeroconf()
@@ -31,11 +50,12 @@ class NetworkHandler:
         # Event handlers
         self._service_discovered_handlers: List[Callable[[ServiceDiscoveredEvent], None]] = []
         self._connection_status_handlers: List[Callable[[ConnectionStatusEvent], None]] = []
+        self._bookmarks_received_handlers: List[Callable[[List[Dict], NetworkCallType, str], None]] = []
+        self.bookmark_provider: Optional[BookmarkProvider] = None
         
         # Security settings
         self.max_connections = 10  # Maximum concurrent connections
         self.rate_limit = 100  # Messages per minute
-        self.message_sizes: Dict[str, List[int]] = defaultdict(list)  # Track message sizes
         self.max_message_size = 1024 * 1024  # 1MB max message size
         self.connection_attempts: Dict[str, Dict] = defaultdict(lambda: {
             'count': 0,
@@ -48,6 +68,10 @@ class NetworkHandler:
         self._setup_service_discovery()
         self._cleanup_tasks = []
         self._is_running = False
+        self._stop_event: Optional[asyncio.Event] = None
+        self._cleaned_up = False
+        # Set while the websocket server is listening; other threads can wait on it.
+        self.serving = threading.Event()
 
     def add_service_discovered_handler(self, handler: Callable[[ServiceDiscoveredEvent], None]):
         """Add a handler for service discovery events"""
@@ -56,6 +80,18 @@ class NetworkHandler:
     def add_connection_status_handler(self, handler: Callable[[ConnectionStatusEvent], None]):
         """Add a handler for connection status events"""
         self._connection_status_handlers.append(handler)
+
+    def add_bookmarks_received_handler(self, handler: Callable[[List[Dict], NetworkCallType, str], None]):
+        """Add a handler for bookmarks a peer shares: (bookmark dicts, call
+        type, peer address). Runs on the handler's loop thread."""
+        self._bookmarks_received_handlers.append(handler)
+
+    def _notify_bookmarks_received(self, bookmarks: List[Dict], call_type: NetworkCallType, address: str):
+        for handler in self._bookmarks_received_handlers:
+            try:
+                handler(bookmarks, call_type, address)
+            except Exception as e:
+                logger.error(_("Error in bookmarks received handler: {0}").format(e), browser="NetworkHandler")
 
     def _notify_service_discovered(self, event: ServiceDiscoveredEvent):
         """Notify all registered handlers of a service discovery event"""
@@ -74,13 +110,20 @@ class NetworkHandler:
                 logger.error(_("Error in connection status handler: {0}").format(e), browser="NetworkHandler")
 
     async def start(self):
-        """Start the network handler and its background tasks."""
+        """Serve until `stop()`. If the server cannot start, the background
+        tasks are stopped again and the error is raised."""
         if self._is_running:
             return
         
         self._is_running = True
+        self._stop_event = asyncio.Event()
         self._start_cleanup_tasks()
-        await self.start_server()
+        try:
+            await self.start_server()
+        except BaseException:
+            self._is_running = False
+            await self._stop_cleanup_tasks()
+            raise
 
     def _start_cleanup_tasks(self):
         """Start background cleanup tasks."""
@@ -117,34 +160,32 @@ class NetworkHandler:
                 now = datetime.now()
                 # Clean up old connection attempts
                 for address in list(self.connection_attempts.keys()):
-                    if (now - self.connection_attempts[address]['last_attempt']) > timedelta(hours=1):
+                    last = self.connection_attempts[address]['last_attempt']
+                    if last is None or (now - last) > timedelta(hours=1):
                         del self.connection_attempts[address]
-                
-                # Clean up message size history
-                for address in list(self.message_sizes.keys()):
-                    if address not in self.connections:
-                        del self.message_sizes[address]
                 
                 await asyncio.sleep(300)  # Check every 5 minutes
             except Exception as e:
                 logger.error(_("Error in security cleanup task: {0}").format(e), browser="NetworkHandler")
                 await asyncio.sleep(60)
 
-    async def stop(self):
-        """Stop the network handler and its background tasks."""
-        if not self._is_running:
-            return
-        
-        self._is_running = False
-        
-        # Cancel all cleanup tasks
+    async def _stop_cleanup_tasks(self):
         for task in self._cleanup_tasks:
             task.cancel()
-        
-        # Wait for tasks to complete
         await asyncio.gather(*self._cleanup_tasks, return_exceptions=True)
-        
-        # Clean up resources
+        self._cleanup_tasks = []
+
+    async def stop(self):
+        """Stop serving, close all connections and unregister the service.
+        Must run on the loop `start()` runs on. Safe to call more than once,
+        and when `start()` failed or never ran."""
+        if self._is_running:
+            self._is_running = False
+            if self._stop_event is not None:
+                self._stop_event.set()
+            await self._stop_cleanup_tasks()
+            for address in list(self.connections.keys()):
+                await self._close_connection(address)
         self.cleanup()
 
     def _setup_service_discovery(self):
@@ -169,7 +210,7 @@ class NetworkHandler:
         try:
             async with websockets.serve(
                 self._handle_connection,
-                "0.0.0.0",
+                self.host,
                 self.port,
                 ping_interval=30,
                 ping_timeout=10,
@@ -178,12 +219,18 @@ class NetworkHandler:
                 max_queue=32
             ):
                 logger.info(_("WebSocket server started on port {0}").format(self.port), browser="NetworkHandler")
-                await asyncio.Future()  # run forever
+                self.serving.set()
+                await self._stop_event.wait()
+            logger.info(_("WebSocket server stopped"), browser="NetworkHandler")
         except Exception as e:
             logger.error(_("WebSocket server error: {0}").format(e), browser="NetworkHandler")
             raise
+        finally:
+            self.serving.clear()
 
-    async def _handle_connection(self, websocket, path):
+    async def _handle_connection(self, websocket, path=None):
+        # websockets passes `path` only in releases before 10.1 (legacy API);
+        # later ones call the handler with the connection alone.
         """Handle incoming WebSocket connections with security checks."""
         address = websocket.remote_address[0]
         
@@ -206,7 +253,7 @@ class NetworkHandler:
             # Exchange public keys with timeout
             try:
                 peer_public_key = await asyncio.wait_for(websocket.recv(), timeout=10.0)
-                peer_key = PublicKey(peer_public_key.encode())
+                peer_key = PublicKey(peer_public_key.encode(), encoder=Base64Encoder)
             except asyncio.TimeoutError:
                 logger.warning(_("Key exchange timeout from {0}").format(address), browser="NetworkHandler")
                 await websocket.close(4004, "Key exchange timeout")
@@ -250,21 +297,31 @@ class NetworkHandler:
         except Exception as e:
             logger.error(_("Connection error with {0}: {1}").format(address, e), browser="NetworkHandler")
         finally:
-            await self._close_connection(address)
+            await self._close_connection(address, websocket)
 
-    async def _close_connection(self, address: str):
-        """Close a connection with cleanup."""
-        if address in self.connections:
-            try:
-                await self.connections[address].close()
-            except Exception as e:
-                logger.error(_("Error closing connection to {0}: {1}").format(address, e), browser="NetworkHandler")
-            finally:
-                del self.connections[address]
-        if address in self.peer_keys:
-            del self.peer_keys[address]
-        if address in self.connection_states:
-            del self.connection_states[address]
+    async def _close_connection(self, address: str, websocket=None):
+        """Close the connection from `address` and forget its state. With
+        `websocket`, only if that is still the stored connection: after a
+        reconnect from the same address, the old connection's cleanup must
+        not close the new one.
+
+        The state is removed before awaiting close(): while it waits, the
+        connection's own handler can end and call this again."""
+        current = self.connections.get(address)
+        if current is None or (websocket is not None and current is not websocket):
+            if websocket is not None:
+                try:
+                    await websocket.close()
+                except Exception:
+                    pass
+            return
+        del self.connections[address]
+        self.peer_keys.pop(address, None)
+        self.connection_states.pop(address, None)
+        try:
+            await current.close()
+        except Exception as e:
+            logger.error(_("Error closing connection to {0}: {1}").format(address, e), browser="NetworkHandler")
         logger.info(_("Connection to {0} closed and cleaned up").format(address), browser="NetworkHandler")
 
     def _validate_message(self, data: Dict) -> bool:
@@ -301,12 +358,9 @@ class NetworkHandler:
                     "session_token": data.get('session_token', '')
                 }
             elif data['type'] == 'bookmarks':
-                # Process bookmarks (implement your logic here)
-                response = {
-                    "type": "ack",
-                    "status": "received",
-                    "session_token": data.get('session_token', '')
-                }
+                response = self._receive_bookmarks(data, websocket.remote_address[0])
+            elif data['type'] == 'request_bookmarks':
+                response = await self._answer_bookmark_request(data, websocket.remote_address[0])
             else:
                 response = {
                     "type": "error",
@@ -336,6 +390,46 @@ class NetworkHandler:
             logger.error(_("Error processing message: {0}").format(e), browser="NetworkHandler")
             await websocket.close(4008, str(e))
 
+    def _receive_bookmarks(self, data: Dict, address: str) -> Dict:
+        token = data.get('session_token', '')
+        bookmarks = data.get('data')
+        try:
+            call_type = NetworkCallType(data.get('call_type', NetworkCallType.SHARE_BOOKMARKS.value))
+        except ValueError:
+            call_type = None
+        if call_type is None or not isinstance(bookmarks, list):
+            return {"type": "error", "message": "Invalid bookmarks message", "session_token": token}
+        logger.info(_("Received {0} bookmarks from {1}").format(len(bookmarks), address),
+                    browser="NetworkHandler")
+        self._notify_bookmarks_received(bookmarks, call_type, address)
+        return {"type": "ack", "status": "received", "session_token": token}
+
+    async def _answer_bookmark_request(self, data: Dict, address: str) -> Dict:
+        """Ask `bookmark_provider` (the local user) for bookmarks to send."""
+        token = data.get('session_token', '')
+        refused = {"type": "error", "message": "Bookmark request refused", "session_token": token}
+        request = data.get('data') if isinstance(data.get('data'), dict) else {}
+        try:
+            call_type = NetworkCallType(request.get('call_type', NetworkCallType.SYNC_BOOKMARKS.value))
+        except ValueError:
+            return refused
+        if self.bookmark_provider is None:
+            return refused
+        try:
+            bookmarks = await asyncio.wait_for(
+                asyncio.wrap_future(self.bookmark_provider(call_type, address)),
+                timeout=REQUEST_TIMEOUT)
+        except Exception as e:
+            logger.warning(_("Bookmark request from {0} failed: {1}").format(address, e),
+                           browser="NetworkHandler")
+            return refused
+        if bookmarks is None:
+            logger.info(_("Bookmark request from {0} refused").format(address), browser="NetworkHandler")
+            return refused
+        logger.info(_("Sent {0} bookmarks to {1}").format(len(bookmarks), address), browser="NetworkHandler")
+        return {"type": "bookmarks", "call_type": call_type.value, "data": bookmarks,
+                "session_token": token}
+
     async def send_message(self, peer_address: str, message: str):
         """Send an encrypted message to a peer with error handling."""
         if peer_address not in self.connections:
@@ -350,18 +444,17 @@ class NetworkHandler:
             raise
 
     def cleanup(self):
-        """Clean up resources."""
+        """Unregister the zeroconf service and close zeroconf. Connections are
+        closed by `stop()`. Runs once; later calls do nothing."""
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
         if self.service_info:
             try:
                 self.zeroconf.unregister_service(self.service_info)
             except Exception as e:
                 logger.error(_("Error unregistering service: {0}").format(e), browser="NetworkHandler")
         self.zeroconf.close()
-        
-        # Close all connections
-        for address in list(self.connections.keys()):
-            asyncio.create_task(self._close_connection(address))
-        
         logger.info(_("Network handler cleaned up"), browser="NetworkHandler")
 
     def _encrypt_message(self, message: str, peer_address: str) -> str:
@@ -370,8 +463,7 @@ class NetworkHandler:
             raise ValueError("No public key available for peer")
         
         box = Box(self.private_key, self.peer_keys[peer_address])
-        encrypted = box.encrypt(message.encode())
-        return encrypted.decode()
+        return box.encrypt(message.encode(), encoder=Base64Encoder).decode()
 
     def _decrypt_message(self, encrypted_message: str, peer_address: str) -> str:
         """Decrypt a message from a specific peer."""
@@ -379,8 +471,7 @@ class NetworkHandler:
             raise ValueError("No public key available for peer")
         
         box = Box(self.private_key, self.peer_keys[peer_address])
-        decrypted = box.decrypt(encrypted_message.encode())
-        return decrypted.decode()
+        return box.decrypt(encrypted_message.encode(), encoder=Base64Encoder).decode()
 
     def _is_blacklisted(self, address: str) -> bool:
         """Check if an address is blacklisted."""
@@ -395,6 +486,7 @@ class NetworkHandler:
         """Check if connection attempts are suspicious."""
         attempts = self.connection_attempts[address]
         now = datetime.now()
+        attempts['last_attempt'] = now
         
         if attempts['first_attempt'] is None:
             attempts['first_attempt'] = now
@@ -435,13 +527,10 @@ class NetworkHandler:
         return True
 
     def _check_message_size(self, address: str, size: int) -> bool:
-        """Check if message size is suspicious."""
-        self.message_sizes[address].append(size)
-        if len(self.message_sizes[address]) > 10:
-            self.message_sizes[address].pop(0)
-        
-        avg_size = sum(self.message_sizes[address]) / len(self.message_sizes[address])
-        if size > self.max_message_size or size > avg_size * 3:
+        """Reject messages over `max_message_size`. Size relative to earlier
+        messages says nothing here: a bookmark list is legitimately far
+        larger than the pings before it."""
+        if size > self.max_message_size:
             logger.warning(_("Suspicious message size from {0}: {1} bytes").format(address, size), browser="NetworkHandler")
             return False
         

@@ -40,10 +40,17 @@ def test_are_urls_similar_uses_threshold():
     assert not are_urls_similar(a, b, threshold=0.95)
 
 
-@pytest.mark.xfail(
-    reason="url_similarity only normalizes Bookmark arguments; plain strings "
-           "(as passed by BookmarkManager.find_similar_bookmarks and "
-           "CrossBrowserTab) are compared raw",
-)
 def test_similarity_normalizes_plain_string_arguments():
     assert url_similarity("https://www.example.com/", "http://example.com") == 1.0
+
+
+def test_similarity_is_the_same_for_strings_and_bookmarks():
+    a, b = "https://www.example.com/docs/", "http://example.com/docs/intro"
+
+    assert url_similarity(a, b) == url_similarity(bm(a), bm(b)) == url_similarity(a, bm(b))
+
+
+def test_normalize_url_is_idempotent():
+    once = normalize_url("https://www.Example.com/Path/?q=1")
+
+    assert normalize_url(once) == once

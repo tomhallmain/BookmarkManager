@@ -1,302 +1,325 @@
+import webbrowser
+from typing import Optional
+
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-                             QLabel, QTreeWidget, QTreeWidgetItem, QMenu,
-                             QInputDialog, QDialog, QFormLayout, QLineEdit,
-                             QComboBox, QMessageBox, QGroupBox, QSpinBox,
-                             QDoubleSpinBox, QCheckBox, QTabWidget, QWidget,
-                             QHeaderView)
+                               QLabel, QTreeWidget, QTreeWidgetItem, QMenu,
+                               QInputDialog, QDialog, QComboBox, QMessageBox,
+                               QStyle)
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QIcon, QAction
+from PySide6.QtGui import QAction
 
 from models.bookmark_manager import BookmarkManager
 from models.browser_bookmarks import BrowserBookmarks
 from models.bookmark import Bookmark, BookmarkFolder
+from ui.bookmark_dialog import BookmarkDialog
 from ui.save_confirmation import confirm_save_while_running
 from utils.logger import logger
 from utils.translations import _
 
+
 class BookmarkTab(QWidget):
+    """Tree of one browser's bookmarks, with add/edit/delete.
+
+    The tree shows the in-memory model. Only Refresh reads the file again;
+    every action changes the model, saves, and redraws the tree, keeping the
+    expanded folders and the selection.
+    """
     status_message = Signal(str, bool)  # message, is_error
-    
+
     def __init__(self, bookmark_manager: BookmarkManager):
         super().__init__()
         self.bookmark_manager = bookmark_manager
+        self._shown_browser = None  # browser whose items the tree holds
         self.setup_ui()
-        
+
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        
+
         # Browser selection
         browser_layout = QHBoxLayout()
         self.browser_combo = QComboBox()
         self.browser_combo.currentIndexChanged.connect(self.on_browser_changed)
         refresh_button = QPushButton(_("Refresh"))
         refresh_button.clicked.connect(self.refresh_bookmarks)
-        
+
         browser_layout.addWidget(QLabel(_("Browser:")))
         browser_layout.addWidget(self.browser_combo)
         browser_layout.addWidget(refresh_button)
         layout.addLayout(browser_layout)
-        
+
         # Bookmark tree
         self.tree = QTreeWidget()
         self.tree.setHeaderLabel(_("Bookmarks"))
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.show_context_menu)
         layout.addWidget(self.tree)
-        
-        # Load supported browsers
+
         self.load_supported_browsers()
-        
+
     def load_supported_browsers(self):
-        """Load supported browsers into the combo box, only showing those with valid paths"""
-        available_browsers = self.bookmark_manager.load_supported_browsers()
-        
-        if not available_browsers:
+        """Fill the browser list with the browsers that loaded, and show the
+        first one that has bookmarks."""
+        available = self.bookmark_manager.load_supported_browsers()
+        if not available:
             QMessageBox.critical(self, _("Error"), _("No browser bookmark paths were found"))
             return
-        
-        for browser in available_browsers:
+
+        self.bookmark_manager.ensure_loaded()
+        loaded = [b for b in available
+                  if self.bookmark_manager.get_browser_instance(b).root_folder is not None]
+        if not loaded:
+            QMessageBox.critical(self, _("Error"), _("Failed to load bookmarks from any browser"))
+            return
+
+        start = next((b for b in loaded
+                      if self.bookmark_manager.get_browser_instance(b).has_bookmarks()),
+                     loaded[0])
+        logger.debug("Starting with browser", browser=start.value)
+        self.bookmark_manager.current_browser = start
+
+        self.browser_combo.blockSignals(True)
+        for browser in loaded:
             self.browser_combo.addItem(browser.value, browser)
-        
-        # Try to find a browser with bookmarks to start with
-        logger.debug("Looking for browser with bookmarks to start with")
-        for browser in available_browsers:
-            browser_instance = self.bookmark_manager.get_browser_instance(browser)
-            if browser_instance and browser_instance.has_bookmarks():
-                logger.info("Starting with browser as it has bookmarks", browser=browser.value)
-                self.browser_combo.setCurrentText(browser.value)
-                self.bookmark_manager.current_browser = browser
-                break
-        else:
-            # If no browser has bookmarks, just select the first one
-            logger.info("No browser with bookmarks found, selecting first available browser")
-            self.browser_combo.setCurrentIndex(0)
-            if available_browsers:
-                self.bookmark_manager.current_browser = available_browsers[0]
-            
+        self.browser_combo.setCurrentIndex(loaded.index(start))
+        self.browser_combo.blockSignals(False)
+        self.show_current_browser()
+
     def refresh_bookmarks(self):
-        """Refresh bookmarks for the current browser"""
+        """Read the current browser's file again."""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         if not browser_instance:
             self.status_message.emit(_("No browser selected"), True)
             return
-            
-        logger.debug("Refreshing bookmarks", browser=browser_instance.browser_type.value)
+
         if browser_instance.refresh_bookmarks():
-            logger.info("Successfully refreshed bookmarks, updating tree view", browser=browser_instance.browser_type.value)
-            self.tree.clear()
-            self.populate_tree(browser_instance.root_folder)
+            self.show_current_browser()
             self.status_message.emit(_("Bookmarks refreshed successfully"), False)
         else:
-            logger.error(_("Failed to refresh bookmarks"), browser=browser_instance.browser_type.value)
             QMessageBox.critical(self, _("Error"), _("Failed to refresh bookmarks"))
             self.status_message.emit(_("Failed to refresh bookmarks"), True)
-            
+
     def on_browser_changed(self, index: int):
-        """Handle browser selection change"""
-        if index >= 0:
-            browser = self.browser_combo.currentData()
-            logger.debug(f"Browser changed to index {index}", browser=browser.value if browser else None)
-            self.bookmark_manager.current_browser = browser
-            self.status_message.emit(_("Loading bookmarks for {0}...").format(browser.value), False)
-            self.load_bookmarks()
-            
-    def load_bookmarks(self):
-        """Load bookmarks for the selected browser"""
-        browser_instance = self.bookmark_manager.get_current_browser_instance()
-        if not browser_instance:
-            logger.warning(_("No browser selected"))
-            self.status_message.emit(_("No browser selected"), True)
+        """Show the selected browser, loading it if it was not loaded yet."""
+        if index < 0:
             return
-        
-        logger.info("Loading bookmarks", browser=browser_instance.browser_type.value)
-        if browser_instance.load_browser_bookmarks():
-            logger.info("Successfully loaded bookmarks, updating tree view", browser=browser_instance.browser_type.value)
-            self.tree.clear()
-            self.populate_tree(browser_instance.root_folder)
-            self.status_message.emit(_("Loaded bookmarks from {0}").format(browser_instance.browser_type.value), False)
-        else:
-            logger.error(_("Failed to load bookmarks"), browser=browser_instance.browser_type.value)
-            QMessageBox.critical(self, _("Error"), _("Failed to load bookmarks for {0}").format(browser_instance.browser_type.value))
-            self.status_message.emit(_("Failed to load bookmarks"), True)
-            
+        browser = self.browser_combo.itemData(index)
+        self.bookmark_manager.current_browser = browser
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if browser_instance.root_folder is None:
+            if not browser_instance.load_browser_bookmarks():
+                self.tree.clear()
+                self._shown_browser = None
+                QMessageBox.critical(self, _("Error"),
+                                     _("Failed to load bookmarks for {0}").format(browser.value))
+                self.status_message.emit(_("Failed to load bookmarks"), True)
+                return
+            self.status_message.emit(_("Loaded bookmarks from {0}").format(browser.value), False)
+        self.show_current_browser()
+
+    def show_current_browser(self):
+        """Redraw the tree from the current browser's model. Expanded folders
+        and the selection are kept while the same browser stays shown."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        browser = browser_instance.browser_type if browser_instance else None
+        same_browser = browser is not None and browser == self._shown_browser
+        expanded, selected = self._tree_state() if same_browser else (set(), None)
+
+        self.tree.clear()
+        self._shown_browser = None
+        if not browser_instance or not browser_instance.root_folder:
+            return
+        self.populate_tree(browser_instance.root_folder)
+        self._shown_browser = browser
+        self._restore_tree_state(expanded, selected)
+
+    def _tree_state(self):
+        expanded, selected = set(), None
+        for item in self._tree_items():
+            if item.isExpanded():
+                expanded.add(item.data(0, Qt.UserRole))
+        current = self.tree.currentItem()
+        if current is not None:
+            selected = current.data(0, Qt.UserRole)
+        return expanded, selected
+
+    def _restore_tree_state(self, expanded, selected):
+        for item in self._tree_items():
+            item_id = item.data(0, Qt.UserRole)
+            if item_id in expanded:
+                item.setExpanded(True)
+            if item_id == selected:
+                self.tree.setCurrentItem(item)
+
+    def _tree_items(self):
+        stack = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+        while stack:
+            item = stack.pop()
+            yield item
+            stack.extend(item.child(i) for i in range(item.childCount()))
+
     def populate_tree(self, folder: BookmarkFolder, parent_item: QTreeWidgetItem = None):
-        """Populate the tree widget with bookmarks"""
+        """Add `folder`'s children to the tree, under `parent_item`."""
         if parent_item is None:
             parent_item = self.tree
-        
+        folder_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_DirIcon)
+        bookmark_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_FileIcon)
+
         for child in folder.children:
+            item = QTreeWidgetItem(parent_item)
+            item.setText(0, child.title)
+            item.setData(0, Qt.UserRole, child.id)
             if isinstance(child, BookmarkFolder):
-                folder_item = QTreeWidgetItem(parent_item)
-                folder_item.setText(0, child.title)
-                folder_item.setData(0, Qt.UserRole, child.id)
-                folder_item.setIcon(0, QIcon("icons/folder.png"))
-                self.populate_tree(child, folder_item)
+                item.setIcon(0, folder_icon)
+                self.populate_tree(child, item)
             else:
-                bookmark_item = QTreeWidgetItem(parent_item)
-                bookmark_item.setText(0, child.title)
-                bookmark_item.setData(0, Qt.UserRole, child.id)
-                bookmark_item.setIcon(0, QIcon("icons/bookmark.png"))
-                
+                item.setIcon(0, bookmark_icon)
+
     def show_context_menu(self, position):
-        """Show context menu for the selected item"""
+        """Show the context menu for the item under `position`."""
         item = self.tree.itemAt(position)
         if not item:
             return
-        
-        menu = QMenu()
-        
-        # Get the bookmark/folder ID from the item
-        item_id = item.data(0, Qt.UserRole)
-        
-        # Find the corresponding bookmark/folder
+        menu = self.build_context_menu(item.data(0, Qt.UserRole))
+        if menu is not None:
+            menu.exec_(self.tree.mapToGlobal(position))
+            menu.deleteLater()
+
+    def build_context_menu(self, item_id: str) -> Optional[QMenu]:
+        """The context menu for the item with `item_id`, or None when there is
+        nothing to offer. Browsers that cannot be saved get no edit actions,
+        and top-level folders cannot be deleted."""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         if not browser_instance or not browser_instance.root_folder:
-            return
-            
+            return None
         bookmark_item = browser_instance.root_folder.find_child(item_id)
-        # Edits to a browser that cannot be saved would be lost.
+        if bookmark_item is None:
+            return None
         editable = browser_instance.can_save
-        
+        if isinstance(bookmark_item, BookmarkFolder) and not editable:
+            return None
+
+        menu = QMenu(self)
+
+        def add_action(text, handler):
+            action = QAction(text, menu)
+            action.triggered.connect(handler)
+            menu.addAction(action)
+
         if isinstance(bookmark_item, Bookmark):
-            # Bookmark actions
-            open_action = QAction(_("Open in Browser"), self)
-            open_action.triggered.connect(lambda: self.open_bookmark(bookmark_item))
-            menu.addAction(open_action)
-            
+            add_action(_("Open in Browser"), lambda: self.open_bookmark(bookmark_item))
             if editable:
-                edit_action = QAction(_("Edit"), self)
-                edit_action.triggered.connect(lambda: self.edit_bookmark(bookmark_item))
-                menu.addAction(edit_action)
-                
-                delete_action = QAction(_("Delete"), self)
-                delete_action.triggered.connect(lambda: self.delete_bookmark(item_id))
-                menu.addAction(delete_action)
-        elif not editable:
-            return
+                add_action(_("Edit"), lambda: self.edit_bookmark(bookmark_item))
+                add_action(_("Delete"), lambda: self.delete_bookmark(item_id))
         else:
-            # Folder actions
-            add_bookmark_action = QAction(_("Add Bookmark"), self)
-            add_bookmark_action.triggered.connect(lambda: self.add_bookmark(item_id))
-            menu.addAction(add_bookmark_action)
-            
-            add_folder_action = QAction(_("Add Folder"), self)
-            add_folder_action.triggered.connect(lambda: self.add_folder(item_id))
-            menu.addAction(add_folder_action)
-            
-            delete_action = QAction(_("Delete"), self)
-            delete_action.triggered.connect(lambda: self.delete_bookmark(item_id))
-            menu.addAction(delete_action)
-        
-        menu.exec_(self.tree.mapToGlobal(position))
-        
+            add_action(_("Add Bookmark"), lambda: self.add_bookmark(item_id))
+            add_action(_("Add Folder"), lambda: self.add_folder(item_id))
+            if not browser_instance.is_root_folder(bookmark_item):
+                add_action(_("Delete"), lambda: self.delete_bookmark(item_id))
+        return menu
+
     def open_bookmark(self, bookmark: Bookmark):
         """Open the bookmark in the default browser"""
-        import webbrowser
         webbrowser.open(bookmark.url)
-        
-    def _save(self, browser_instance: BrowserBookmarks) -> bool:
-        """Save after an action, unless the user declines because the browser
-        is running. Then the change stays in memory, marked modified, and the
-        tree shows it; the caller must not reload from disk."""
+
+    def _save_and_show(self, browser_instance: BrowserBookmarks, success_message: str) -> bool:
+        """Redraw the tree after a change, then save.
+
+        If the user declines saving to a running browser, or the save fails,
+        the change stays in memory and marked modified, so Save All Changes
+        in the Cross-Browser tab (or closing the window) can save it later.
+        """
+        self.show_current_browser()
+        name = browser_instance.browser_type.value
         if not confirm_save_while_running(self, browser_instance):
-            # edit_bookmark changes the item directly, which sets no flag.
-            browser_instance.is_modified = True
-            self.tree.clear()
-            self.populate_tree(browser_instance.root_folder)
             self.status_message.emit(
                 _("Not saved: {0} is running. Close it, then use Save All Changes "
-                  "in the Cross-Browser tab.").format(browser_instance.browser_type.value), True)
+                  "in the Cross-Browser tab.").format(name), True)
             return False
-        browser_instance.save_bookmarks()
+        if not browser_instance.save_bookmarks():
+            QMessageBox.critical(
+                self, _("Error"),
+                _("Failed to save bookmarks for {0}. The change is kept; use Save All "
+                  "Changes in the Cross-Browser tab to try again.").format(name))
+            self.status_message.emit(_("Failed to save bookmarks for {0}").format(name), True)
+            return False
+        self.status_message.emit(success_message, False)
         return True
 
     def edit_bookmark(self, bookmark: Bookmark):
         """Edit a bookmark's title and URL"""
-        dialog = QDialog(self)
-        dialog.setWindowTitle(_("Edit Bookmark"))
-        layout = QFormLayout(dialog)
-        
-        title_edit = QLineEdit(bookmark.title)
-        url_edit = QLineEdit(bookmark.url)
-        
-        layout.addRow(_("Title:"), title_edit)
-        layout.addRow(_("URL:"), url_edit)
-        
-        buttons = QHBoxLayout()
-        ok_button = QPushButton(_("OK"))
-        cancel_button = QPushButton(_("Cancel"))
-        
-        ok_button.clicked.connect(dialog.accept)
-        cancel_button.clicked.connect(dialog.reject)
-        
-        buttons.addWidget(ok_button)
-        buttons.addWidget(cancel_button)
-        layout.addRow(buttons)
-        
-        if dialog.exec_() == QDialog.Accepted:
-            bookmark.title = title_edit.text()
-            bookmark.url = url_edit.text()
-            browser_instance = self.bookmark_manager.get_current_browser_instance()
-            if browser_instance and self._save(browser_instance):
-                self.load_bookmarks()
-                self.status_message.emit(_("Bookmark updated successfully"), False)
-                
+        dialog = BookmarkDialog(self, bookmark)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        if not dialog.is_valid():
+            QMessageBox.warning(self, _("Error"), _("Title and URL are required"))
+            self.status_message.emit(_("Failed to update bookmark - missing fields"), True)
+            return
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if browser_instance:
+            browser_instance.edit_bookmark(bookmark, dialog.title(), dialog.url())
+            self._save_and_show(browser_instance, _("Bookmark updated successfully"))
+
     def add_bookmark(self, parent_id: str = None):
         """Add a new bookmark"""
-        dialog = QDialog(self)
-        dialog.setWindowTitle(_("Add Bookmark"))
-        layout = QFormLayout(dialog)
-        
-        title_edit = QLineEdit()
-        url_edit = QLineEdit()
-        
-        layout.addRow(_("Title:"), title_edit)
-        layout.addRow(_("URL:"), url_edit)
-        
-        buttons = QHBoxLayout()
-        ok_button = QPushButton(_("OK"))
-        cancel_button = QPushButton(_("Cancel"))
-        
-        ok_button.clicked.connect(dialog.accept)
-        cancel_button.clicked.connect(dialog.reject)
-        
-        buttons.addWidget(ok_button)
-        buttons.addWidget(cancel_button)
-        layout.addRow(buttons)
-        
-        if dialog.exec_() == QDialog.Accepted:
-            title = title_edit.text()
-            url = url_edit.text()
-            
-            if title and url:
-                browser_instance = self.bookmark_manager.get_current_browser_instance()
-                if browser_instance:
-                    browser_instance.add_bookmark(title, url, parent_id)
-                    if self._save(browser_instance):
-                        self.load_bookmarks()
-                        self.status_message.emit(_("Bookmark added successfully"), False)
-            else:
-                QMessageBox.warning(self, _("Error"), _("Title and URL are required"))
-                self.status_message.emit(_("Failed to add bookmark - missing fields"), True)
-                
+        dialog = BookmarkDialog(self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        if not dialog.is_valid():
+            QMessageBox.warning(self, _("Error"), _("Title and URL are required"))
+            self.status_message.emit(_("Failed to add bookmark - missing fields"), True)
+            return
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if browser_instance and browser_instance.add_bookmark(dialog.title(), dialog.url(), parent_id):
+            self._save_and_show(browser_instance, _("Bookmark added successfully"))
+        else:
+            self.status_message.emit(_("Failed to add bookmark"), True)
+
     def add_folder(self, parent_id: str = None):
         """Add a new folder"""
         title, ok = QInputDialog.getText(self, _("Add Folder"), _("Enter folder name:"))
-        if ok and title:
-            browser_instance = self.bookmark_manager.get_current_browser_instance()
-            if browser_instance:
-                browser_instance.add_folder(title, parent_id)
-                if self._save(browser_instance):
-                    self.load_bookmarks()
-            
-    def delete_bookmark(self, item_id: str):
-        """Delete a bookmark or folder"""
+        if not ok:
+            return
+        title = title.strip()
+        if not title:
+            self.status_message.emit(_("Failed to add folder - missing name"), True)
+            return
         browser_instance = self.bookmark_manager.get_current_browser_instance()
-        if browser_instance and browser_instance.delete_item(item_id):
-            if self._save(browser_instance):
-                self.load_bookmarks()
-                self.status_message.emit(_("Item deleted successfully"), False)
+        if browser_instance and browser_instance.add_folder(title, parent_id):
+            self._save_and_show(browser_instance, _("Folder added successfully"))
+        else:
+            self.status_message.emit(_("Failed to add folder"), True)
+
+    def delete_bookmark(self, item_id: str):
+        """Delete a bookmark or folder after asking"""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        item = None
+        if browser_instance and browser_instance.root_folder:
+            item = browser_instance.root_folder.find_child(item_id)
+        if item is None or browser_instance.is_root_folder(item):
+            QMessageBox.critical(self, _("Error"), _("Failed to delete item"))
+            self.status_message.emit(_("Failed to delete item"), True)
+            return
+
+        if isinstance(item, BookmarkFolder):
+            count = _count_items(item)
+            question = _("Delete the folder \"{0}\" and the {1} items in it?").format(item.title, count)
+        else:
+            question = _("Delete the bookmark \"{0}\"?").format(item.title)
+        answer = QMessageBox.question(
+            self, _("Delete"), question,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        if browser_instance.delete_item(item_id):
+            self._save_and_show(browser_instance, _("Item deleted successfully"))
         else:
             QMessageBox.critical(self, _("Error"), _("Failed to delete item"))
-            self.status_message.emit(_("Failed to delete item"), True) 
+            self.status_message.emit(_("Failed to delete item"), True)
+
+
+def _count_items(folder: BookmarkFolder) -> int:
+    """Bookmarks and folders inside `folder`, at any depth."""
+    return sum(1 + (_count_items(c) if isinstance(c, BookmarkFolder) else 0)
+               for c in folder.children)

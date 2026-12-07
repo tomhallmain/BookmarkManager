@@ -83,10 +83,6 @@ def test_folder_dict_round_trip_with_subfolders():
     assert copy.children[0].parent_id == copy.id
 
 
-@pytest.mark.xfail(
-    reason="Bookmark.to_dict has no 'type' key, so BookmarkFolder.from_dict "
-           "raises KeyError on any folder containing bookmarks",
-)
 def test_folder_dict_round_trip_with_bookmarks():
     root = BookmarkFolder(title="Root")
     root.add_child(Bookmark(title="A", url="https://a.example/"))
@@ -94,3 +90,51 @@ def test_folder_dict_round_trip_with_bookmarks():
     copy = BookmarkFolder.from_dict(root.to_dict())
 
     assert [(c.title, c.url) for c in copy.children] == [("A", "https://a.example/")]
+
+
+def test_normalized_url_follows_url_changes():
+    bookmark = Bookmark(title="A", url="https://a.example/")
+
+    bookmark.url = "https://www.b.example/path/"
+
+    assert bookmark.normalized_url == normalize_url("https://b.example/path")
+
+
+def test_bookmark_to_dict_has_type():
+    assert Bookmark(title="A", url="https://a.example/").to_dict()["type"] == BookmarkType.BOOKMARK.value
+
+
+def test_from_dict_fills_missing_id_and_dates():
+    bookmark = Bookmark.from_dict({"title": "A", "url": "https://a.example/"})
+    folder = BookmarkFolder.from_dict({"title": "F", "children": [
+        {"title": "B", "url": "https://b.example/"},  # no 'type'
+    ]})
+
+    for item in (bookmark, folder, folder.children[0]):
+        assert item.id
+        assert item.created_at is not None
+        assert item.modified_at is not None
+    assert isinstance(folder.children[0], Bookmark)
+    assert bookmark.id != folder.children[0].id
+
+
+def test_from_dict_keeps_given_id_and_dates():
+    original = Bookmark(title="A", url="https://a.example/")
+
+    copy = Bookmark.from_dict(original.to_dict())
+
+    assert (copy.id, copy.created_at, copy.modified_at) == \
+        (original.id, original.created_at, original.modified_at)
+
+
+def test_nested_folder_round_trip():
+    root = BookmarkFolder(title="Root")
+    sub = BookmarkFolder(title="Sub")
+    root.add_child(sub)
+    sub.add_child(Bookmark(title="Deep", url="https://deep.example/"))
+
+    copy = BookmarkFolder.from_dict(root.to_dict())
+
+    assert isinstance(copy.children[0], BookmarkFolder)
+    assert [(c.title, c.url) for c in copy.children[0].children] == \
+        [("Deep", "https://deep.example/")]

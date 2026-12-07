@@ -60,12 +60,8 @@ class BrowserBookmarks:
                 logger.warning(_("No read access to bookmark file at \"{0}\"").format(main_path), browser=self.browser_type.value)
                 return False
             
-            # Try to load bookmarks to verify they can be read
-            logger.debug("Attempting to load bookmarks", browser=self.browser_type.value)
-            if not self.load_browser_bookmarks():
-                logger.error(_("Failed to load bookmarks"), browser=self.browser_type.value)
-                return False
-            
+            # Parsing is left to load_browser_bookmarks, so startup reads
+            # each file once.
             logger.debug("Successfully validated bookmark path", browser=self.browser_type.value)
             return True
         except Exception as e:
@@ -220,9 +216,30 @@ class BrowserBookmarks:
         self.is_modified = True  # Set modified flag
         return folder
 
+    def is_root_folder(self, item) -> bool:
+        """Whether `item` is one of the browser's top-level folders (Bookmarks
+        Bar, BookmarksMenu, ...). These are part of the file's structure and
+        cannot be deleted."""
+        return (self.root_folder is not None and isinstance(item, BookmarkFolder)
+                and any(item is child for child in self.root_folder.children))
+
+    def import_parent_id(self) -> Optional[str]:
+        """Where imported bookmarks go: the tree root for Chromium (saved
+        under "Other Bookmarks"), Safari's BookmarksMenu if present."""
+        if self.root_folder is None:
+            return None
+        if self.browser_type == BrowserType.SAFARI:
+            for child in self.root_folder.children:
+                if isinstance(child, BookmarkFolder) and child.title == "BookmarksMenu":
+                    return child.id
+        return None
+
     def delete_item(self, item_id: str) -> bool:
-        """Delete a bookmark or folder by its ID"""
+        """Delete a bookmark or folder by its ID. Root folders are refused."""
         if not self.root_folder:
+            return False
+        if self.is_root_folder(self.root_folder.find_child(item_id)):
+            logger.warning(_("Top-level folders cannot be deleted"), browser=self.browser_type.value)
             return False
         
         # Find the parent folder
@@ -250,6 +267,7 @@ class BrowserBookmarks:
         
         bookmark.title = title
         bookmark.url = url
+        bookmark.modified_at = datetime.now()
         self.is_modified = True  # Set modified flag
         return True
 

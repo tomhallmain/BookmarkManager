@@ -52,11 +52,6 @@ def test_tree_ids_resolve_in_model(chrome_tab):
     assert all(model_root(chrome_tab).find_child(i) is not None for i in ids)
 
 
-@pytest.mark.xfail(
-    reason="CrossBrowserTab (built after BookmarkTab, as in MainWindow) reloads "
-           "every browser, which creates new uuid4 ids; BookmarkTab's tree keeps "
-           "the old ids, so its context menu cannot find the clicked item",
-)
 def test_tree_ids_resolve_after_cross_browser_tab_loads(qtbot, chrome_tab, chrome_manager):
     cross = CrossBrowserTab(chrome_manager)
     qtbot.addWidget(cross)
@@ -66,10 +61,6 @@ def test_tree_ids_resolve_after_cross_browser_tab_loads(qtbot, chrome_tab, chrom
     assert all(model_root(chrome_tab).find_child(i) is not None for i in ids)
 
 
-@pytest.mark.xfail(
-    reason="populate_tree loads icons/*.png relative to the working directory, "
-           "and the repo has no icons/ directory",
-)
 def test_tree_items_have_icons(chrome_tab):
     for item in tree_items(chrome_tab.tree):
         assert not item.icon(0).pixmap(16, 16).isNull(), item.text(0)
@@ -102,10 +93,6 @@ def test_delete_saves_and_reports_success(safari_tab, safari_file):
     assert (_("Item deleted successfully"), False) in messages
 
 
-@pytest.mark.xfail(
-    reason="BookmarkTab ignores save_bookmarks()'s return value and reports "
-           "success after a failed save",
-)
 def test_failed_save_is_reported_as_error(chrome_tab, monkeypatch):
     monkeypatch.setattr(BrowserBookmarks, "save_bookmarks", lambda self: False)
     messages = record_status(chrome_tab)
@@ -117,7 +104,6 @@ def test_failed_save_is_reported_as_error(chrome_tab, monkeypatch):
     assert _("Item deleted successfully") not in [msg for msg, _err in messages]
 
 
-@pytest.mark.xfail(reason="Delete removes and saves the item without asking")
 def test_delete_asks_for_confirmation(safari_tab, safari_file, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question",
                         lambda *a, **kw: QMessageBox.StandardButton.No)
@@ -130,9 +116,6 @@ def test_delete_asks_for_confirmation(safari_tab, safari_file, monkeypatch):
     assert safari_file.read_bytes() == before
 
 
-@pytest.mark.xfail(
-    reason="Every action clears and rebuilds the tree, which collapses it",
-)
 def test_action_keeps_expanded_folders(safari_tab):
     tree_item(safari_tab, "BookmarksBar").setExpanded(True)
     apple = find_by_title(model_root(safari_tab), "Apple")
@@ -178,10 +161,6 @@ def test_edit_through_dialog_saves(safari_tab, safari_file, monkeypatch):
     assert "Apple Inc" in {item.text(0) for item in tree_items(safari_tab.tree)}
 
 
-@pytest.mark.xfail(
-    reason="BookmarkTab.edit_bookmark assigns title/URL directly instead of "
-           "calling BrowserBookmarks.edit_bookmark",
-)
 def test_edit_goes_through_model(safari_tab, monkeypatch):
     calls = []
     original = BrowserBookmarks.edit_bookmark
@@ -198,10 +177,6 @@ def test_edit_goes_through_model(safari_tab, monkeypatch):
     assert calls
 
 
-@pytest.mark.xfail(
-    reason="The edit dialog accepts an empty title and URL (the add dialog "
-           "rejects them)",
-)
 def test_edit_rejects_empty_fields(safari_tab, monkeypatch):
     def clear_fields(dialog):
         for line_edit in dialog.findChildren(QLineEdit):
@@ -218,7 +193,6 @@ def test_edit_rejects_empty_fields(safari_tab, monkeypatch):
 
 # --- Add folder --------------------------------------------------------------
 
-@pytest.mark.xfail(reason="add_folder emits no status message of its own")
 def test_add_folder_reports_result(safari_tab, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("New Folder", True))
     messages = record_status(safari_tab)
@@ -237,8 +211,11 @@ def test_add_folder_reports_result(safari_tab, monkeypatch):
 def test_declined_save_keeps_change_in_memory(safari_tab, safari_file, running_processes,
                                               monkeypatch):
     running_processes.add("safari")
-    monkeypatch.setattr(QMessageBox, "question",
-                        lambda *a, **kw: QMessageBox.StandardButton.No)
+    # Confirm the deletion, decline saving to the running browser.
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        lambda parent, title, *a, **kw: QMessageBox.StandardButton.Yes
+        if title == _("Delete") else QMessageBox.StandardButton.No)
     messages = record_status(safari_tab)
     before = safari_file.read_bytes()
     apple = find_by_title(model_root(safari_tab), "Apple")
@@ -268,3 +245,131 @@ def test_declined_edit_is_marked_modified(safari_tab, safari_file, running_proce
 
     assert saved_bar_children(safari_file) == [("Apple", "https://www.apple.com/")]
     assert safari_tab.bookmark_manager.is_modified
+
+
+# --- Context menu ----------------------------------------------------------------
+
+def menu_texts(tab, item):
+    menu = tab.build_context_menu(item.id)
+    return None if menu is None else [a.text() for a in menu.actions()]
+
+
+def test_root_folder_menu_has_no_delete(chrome_tab):
+    bar = find_by_title(model_root(chrome_tab), "Bookmarks Bar")
+    dev = find_by_title(model_root(chrome_tab), "Dev")
+
+    assert _("Delete") not in menu_texts(chrome_tab, bar)
+    assert _("Delete") in menu_texts(chrome_tab, dev)
+
+
+def test_bookmark_menu_offers_open_edit_delete(chrome_tab):
+    example = find_by_title(model_root(chrome_tab), "Example")
+
+    assert menu_texts(chrome_tab, example) == [_("Open in Browser"), _("Edit"), _("Delete")]
+
+
+def test_read_only_browser_menu_only_opens(qtbot, linux_paths, firefox_file):
+    from models.bookmark_manager import BookmarkManager
+    tab = BookmarkTab(BookmarkManager(path_manager=linux_paths))
+    qtbot.addWidget(tab)
+    root = model_root(tab)
+
+    assert menu_texts(tab, find_by_title(root, "Mozilla")) == [_("Open in Browser")]
+    assert menu_texts(tab, find_by_title(root, "Bookmarks Toolbar")) is None
+
+
+def test_menu_for_unknown_id_is_none(chrome_tab):
+    assert chrome_tab.build_context_menu("no-such-id") is None
+
+
+def test_root_folder_delete_is_refused(chrome_tab, chrome_file):
+    before = chrome_file.read_bytes()
+    bar = find_by_title(model_root(chrome_tab), "Bookmarks Bar")
+
+    chrome_tab.delete_bookmark(bar.id)
+
+    assert find_by_title(model_root(chrome_tab), "Bookmarks Bar") is not None
+    assert chrome_file.read_bytes() == before
+
+
+def test_folder_delete_question_counts_contents(chrome_tab, monkeypatch):
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda parent, title, text, *a, **kw:
+                        asked.append(text) or QMessageBox.StandardButton.No)
+    dev = find_by_title(model_root(chrome_tab), "Dev")
+
+    chrome_tab.delete_bookmark(dev.id)
+
+    assert asked == [_("Delete the folder \"{0}\" and the {1} items in it?").format("Dev", 1)]
+    assert find_by_title(model_root(chrome_tab), "Dev") is not None
+
+
+# --- Save failures and tree state -------------------------------------------------
+
+def test_failed_save_keeps_change_and_tree(chrome_tab, monkeypatch):
+    monkeypatch.setattr(BrowserBookmarks, "save_bookmarks", lambda self: False)
+    example = find_by_title(model_root(chrome_tab), "Example")
+
+    chrome_tab.delete_bookmark(example.id)
+
+    assert find_by_title(model_root(chrome_tab), "Example") is None
+    assert "Example" not in {item.text(0) for item in tree_items(chrome_tab.tree)}
+    assert chrome_tab.bookmark_manager.is_modified
+
+
+def test_action_keeps_selection(safari_tab):
+    menu_item = tree_item(safari_tab, "BookmarksMenu")
+    safari_tab.tree.setCurrentItem(menu_item)
+    apple = find_by_title(model_root(safari_tab), "Apple")
+
+    safari_tab.delete_bookmark(apple.id)
+
+    assert safari_tab.tree.currentItem().text(0) == "BookmarksMenu"
+
+
+def test_switching_browser_does_not_reread_files(qtbot, mixed_manager, monkeypatch):
+    tab = BookmarkTab(mixed_manager)
+    qtbot.addWidget(tab)
+    calls = []
+    monkeypatch.setattr(BrowserBookmarks, "load_browser_bookmarks",
+                        lambda self: calls.append(self.browser_type) or True)
+
+    tab.browser_combo.setCurrentIndex(tab.browser_combo.findText("Chrome"))
+    tab.browser_combo.setCurrentIndex(tab.browser_combo.findText("Safari"))
+
+    assert calls == []
+
+
+def test_tree_follows_cross_browser_reload(qtbot, chrome_tab, chrome_manager, chrome_file):
+    import json
+    cross = CrossBrowserTab(chrome_manager)
+    qtbot.addWidget(cross)
+    cross.bookmarks_reloaded.connect(chrome_tab.show_current_browser)
+    data = json.loads(chrome_file.read_text(encoding="utf-8"))
+    data["roots"]["bookmark_bar"]["children"][0]["name"] = "Changed on disk"
+    chrome_file.write_text(json.dumps(data), encoding="utf-8")
+
+    cross.load_all_browsers()
+
+    assert "Changed on disk" in {item.text(0) for item in tree_items(chrome_tab.tree)}
+    ids = [item.data(0, Qt.UserRole) for item in tree_items(chrome_tab.tree)]
+    assert all(model_root(chrome_tab).find_child(i) is not None for i in ids)
+
+
+# --- Dialog -------------------------------------------------------------------------
+
+def test_dialog_stays_open_while_fields_are_empty(qtbot):
+    from ui.bookmark_dialog import BookmarkDialog
+    dialog = BookmarkDialog()
+    qtbot.addWidget(dialog)
+    accepted = []
+    dialog.accepted.connect(lambda: accepted.append(True))
+    dialog.title_input.setText("Only a title")
+
+    dialog.accept()
+
+    assert accepted == []
+    dialog.url_input.setText("https://example.com/")
+    dialog.accept()
+    assert accepted == [True]

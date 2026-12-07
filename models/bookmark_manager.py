@@ -1,5 +1,7 @@
 from typing import List, Dict, Optional
-from models.bookmark import Bookmark, BookmarkFolder
+from urllib.parse import urlparse
+
+from models.bookmark import Bookmark, BookmarkFolder, BookmarkType
 from models.browser_bookmarks import BrowserBookmarks
 from models.bookmark import BrowserType
 from models.path_manager import PathManager
@@ -87,6 +89,45 @@ class BookmarkManager:
         
         return results
     
+    def ensure_loaded(self) -> Dict[BrowserType, bool]:
+        """Load each available browser that has not been loaded yet. Tabs call
+        this, so whichever is built first loads and the others reuse it."""
+        results = {}
+        for browser in self.load_supported_browsers():
+            instance = self._browser_instances[browser]
+            if instance.root_folder is None:
+                results[browser] = instance.load_browser_bookmarks()
+        return results
+
+    def import_bookmarks(self, browser: BrowserType, bookmark_dicts: List[Dict],
+                         folder_title: str) -> int:
+        """Add received bookmarks (dicts from `to_dict()`, possibly folders)
+        to `browser` in a new folder named `folder_title`.
+
+        The dicts come from another machine and are checked: entries that do
+        not parse, URLs other than http(s), and URLs already in the browser
+        (by normalized URL) are skipped. Returns the number added; the
+        folder is created only if that is not zero. Does not save.
+        """
+        instance = self._browser_instances.get(browser)
+        if instance is None or instance.root_folder is None:
+            return 0
+
+        known = {b.normalized_url for b in instance.get_all_bookmarks()}
+        new = []
+        for data in bookmark_dicts:
+            for bookmark in _received_bookmarks(data):
+                if bookmark.normalized_url not in known:
+                    known.add(bookmark.normalized_url)
+                    new.append(bookmark)
+        if not new:
+            return 0
+
+        folder = instance.add_folder(folder_title, instance.import_parent_id())
+        for bookmark in new:
+            instance.add_bookmark(bookmark.title, bookmark.url, folder.id)
+        return len(new)
+
     def get_browser_instance(self, browser: BrowserType) -> Optional[BrowserBookmarks]:
         """Get the BrowserBookmarks instance for a specific browser"""
         return self._browser_instances.get(browser)
@@ -128,4 +169,21 @@ class BookmarkManager:
         for instance in self.modified_instances():
             if instance.browser_type not in (skip or []):
                 results[instance.browser_type] = instance.save_bookmarks()
-        return results 
+        return results
+
+
+def _received_bookmarks(data) -> List[Bookmark]:
+    """The usable bookmarks in one received dict, flattening folders."""
+    try:
+        if isinstance(data, dict) and data.get('type') == BookmarkType.FOLDER.value:
+            stack, found = [BookmarkFolder.from_dict(data)], []
+            while stack:
+                for child in stack.pop().children:
+                    (stack if isinstance(child, BookmarkFolder) else found).append(child)
+        else:
+            found = [Bookmark.from_dict(data)]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return []
+    return [b for b in found
+            if isinstance(b.title, str) and isinstance(b.url, str)
+            and urlparse(b.url).scheme.lower() in ("http", "https")]

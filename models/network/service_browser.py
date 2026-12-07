@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any, Callable
 import asyncio
+import threading
 
 from zeroconf import ServiceBrowser, Zeroconf, ServiceListener, ServiceInfo
 import socket
@@ -13,7 +14,12 @@ from models.network.network_events import ServiceDiscoveredEvent
 
 
 class NetworkServiceListener(ServiceListener):
+    """Zeroconf calls add/remove/update on its own thread, and the stale
+    cleanup runs on the service browser's loop; `_lock` guards `services`
+    and `last_seen` against both and against readers on the Qt thread."""
+
     def __init__(self, discovery_handler: Callable[[ServiceDiscoveredEvent], None]):
+        self._lock = threading.Lock()
         self.services: Dict[str, Dict] = {}
         self.last_seen: Dict[str, datetime] = {}  # name -> last seen timestamp
         self.stale_threshold = timedelta(minutes=5)
@@ -31,8 +37,9 @@ class NetworkServiceListener(ServiceListener):
                     'public_key': info.properties.get(b'public_key', b'').decode(),
                     'last_updated': datetime.now()
                 }
-                self.services[name] = properties
-                self.last_seen[name] = datetime.now()
+                with self._lock:
+                    self.services[name] = properties
+                    self.last_seen[name] = datetime.now()
                 
                 # Create and emit discovery event
                 event = ServiceDiscoveredEvent(
@@ -49,9 +56,10 @@ class NetworkServiceListener(ServiceListener):
 
     def remove_service(self, zeroconf, type, name):
         try:
-            if name in self.services:
-                del self.services[name]
-                del self.last_seen[name]
+            with self._lock:
+                removed = self.services.pop(name, None) is not None
+                self.last_seen.pop(name, None)
+            if removed:
                 logger.info(_("Service removed: {0}").format(name), browser="ServiceBrowser")
         except Exception as e:
             logger.error(_("Error removing service {0}: {1}").format(name, e), browser="ServiceBrowser")
@@ -65,17 +73,21 @@ class NetworkServiceListener(ServiceListener):
     def cleanup_stale_services(self):
         """Remove services that haven't been seen for a while."""
         now = datetime.now()
-        stale_services = [
-            name for name, last_seen in self.last_seen.items()
-            if (now - last_seen) > self.stale_threshold
-        ]
-        
+        with self._lock:
+            stale_services = [
+                name for name, last_seen in self.last_seen.items()
+                if (now - last_seen) > self.stale_threshold
+            ]
+            for name in stale_services:
+                self.services.pop(name, None)
+                self.last_seen.pop(name, None)
         for name in stale_services:
             logger.info(_("Removing stale service: {0}").format(name), browser="ServiceBrowser")
-            if name in self.services:
-                del self.services[name]
-            if name in self.last_seen:
-                del self.last_seen[name]
+
+    def snapshot(self) -> List[Dict]:
+        """A copy of the known services, safe to iterate on any thread."""
+        with self._lock:
+            return [dict(service) for service in self.services.values()]
 
 
 class ServiceBrowser:
@@ -166,14 +178,16 @@ class ServiceBrowser:
         """Get list of available services."""
         if not self.listener:
             return []
-        return list(self.listener.services.values())
+        return self.listener.snapshot()
 
     def get_service_by_name(self, name: str) -> Optional[Dict]:
         """Get service information by name."""
         try:
             if not self.listener:
                 return None
-            return self.listener.services.get(name)
+            with self.listener._lock:
+                service = self.listener.services.get(name)
+            return dict(service) if service else None
         except Exception as e:
             logger.error(_("Error getting service {0}: {1}").format(name, e), browser="ServiceBrowser")
             return None

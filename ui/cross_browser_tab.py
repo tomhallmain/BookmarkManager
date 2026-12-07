@@ -15,6 +15,8 @@ from utils.translations import _
 class CrossBrowserTab(QWidget):
     # Define a signal for status messages
     status_message = Signal(str, bool)  # message, is_error
+    # The model was reloaded from disk; other views must redraw from it.
+    bookmarks_reloaded = Signal()
     
     def __init__(self, bookmark_manager: BookmarkManager):
         super().__init__()
@@ -128,8 +130,8 @@ class CrossBrowserTab(QWidget):
         button_layout.addWidget(save_button)
         layout.addLayout(button_layout)
         
-        # Load all browsers initially
-        self.load_all_browsers()
+        # Whichever tab is built first loads the browsers; this reuses them.
+        self.bookmark_manager.ensure_loaded()
 
         # Add resize event handler to maintain column proportions
         self.resizeEvent = self.on_resize
@@ -138,7 +140,7 @@ class CrossBrowserTab(QWidget):
         self.search_input.setFocus()
     
     def load_all_browsers(self):
-        """Load bookmarks from all supported browsers"""
+        """Read every browser's file again; emits `bookmarks_reloaded`."""
         logger.info("Loading bookmarks from all supported browsers")
         results = self.bookmark_manager.load_all_browsers()
         success_count = sum(1 for success in results.values() if success)
@@ -155,6 +157,7 @@ class CrossBrowserTab(QWidget):
             logger.warning(_("No bookmarks were loaded from any browser"))
             # Emit status signal
             self.status_message.emit(_("No bookmarks were loaded"), True)
+        self.bookmarks_reloaded.emit()
     
     def save_all_changes(self):
         """Save changes to all browsers"""

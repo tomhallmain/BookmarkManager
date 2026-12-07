@@ -40,9 +40,9 @@ def url_similarity(url1: str, url2: str) -> float:
     0.8: One URL is a substring of the other
     0.0-0.7: String similarity ratio
     """
-    # Use normalized URLs for comparison
-    norm1 = url1 if isinstance(url1, str) else url1.normalized_url
-    norm2 = url2 if isinstance(url2, str) else url2.normalized_url
+    # Strings are normalized here; Bookmarks carry their normalized URL.
+    norm1 = normalize_url(url1) if isinstance(url1, str) else url1.normalized_url
+    norm2 = normalize_url(url2) if isinstance(url2, str) else url2.normalized_url
     
     # Tier 1: Exact match
     if norm1 == norm2:

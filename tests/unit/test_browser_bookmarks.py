@@ -43,9 +43,11 @@ def test_load_fails_cleanly_without_bookmark_file(linux_paths):
     assert bb.root_folder is None
 
 
-def test_has_valid_bookmark_path_and_has_bookmarks(linux_paths, chrome_file):
+def test_has_valid_bookmark_path_does_not_parse(linux_paths, chrome_file):
     bb = BrowserBookmarks(BrowserType.CHROME, linux_paths)
     assert bb.has_valid_bookmark_path()
+    assert bb.root_folder is None
+    assert bb.load_browser_bookmarks()
     assert bb.has_bookmarks()
 
 
@@ -102,10 +104,6 @@ def test_edit_bookmark_changes_title_and_url(chrome):
     assert chrome.is_modified
 
 
-@pytest.mark.xfail(
-    reason="edit_bookmark assigns url but leaves normalized_url stale, so "
-           "similarity search keeps matching the old URL",
-)
 def test_edit_bookmark_updates_normalized_url(chrome):
     example = find_by_title(chrome.root_folder, "Example")
     chrome.edit_bookmark(example, "Example", "https://renamed.example/x")
@@ -437,3 +435,59 @@ def walk_chrome(roots):
         node = stack.pop()
         yield node
         stack.extend(node.get("children", []))
+
+
+# --- Stable ids and root folders -------------------------------------------------
+
+def ids_by_title(root):
+    return {item.title: item.id for item in walk(root)}
+
+
+@pytest.mark.parametrize("fixture_name", ["chrome", "safari"])
+def test_ids_are_stable_across_reloads(request, fixture_name):
+    bb = request.getfixturevalue(fixture_name)
+    before = ids_by_title(bb.root_folder)
+
+    assert bb.refresh_bookmarks()
+
+    assert ids_by_title(bb.root_folder) == before
+
+
+def test_ids_come_from_the_browser_file(chrome, safari):
+    assert find_by_title(chrome.root_folder, "Example").id == "guid-example"
+    assert find_by_title(safari.root_folder, "Apple").id == "uuid-apple"
+
+
+@pytest.mark.parametrize("fixture_name", ["chrome", "safari"])
+def test_new_item_keeps_its_id_after_save_and_reload(request, fixture_name):
+    bb = request.getfixturevalue(fixture_name)
+    top = bb.root_folder.children[0]
+    folder = bb.add_folder("New Folder", parent_id=top.id)
+    bookmark = bb.add_bookmark("Added", "https://added.example/", parent_id=folder.id)
+
+    assert bb.save_bookmarks()
+    assert bb.refresh_bookmarks()
+
+    assert find_by_title(bb.root_folder, "New Folder").id == folder.id
+    assert find_by_title(bb.root_folder, "Added").id == bookmark.id
+
+
+def test_root_folders_cannot_be_deleted(chrome):
+    bar = find_by_title(chrome.root_folder, "Bookmarks Bar")
+    dev = find_by_title(chrome.root_folder, "Dev")
+
+    assert chrome.is_root_folder(bar)
+    assert not chrome.is_root_folder(dev)
+    assert not chrome.delete_item(bar.id)
+    assert find_by_title(chrome.root_folder, "Bookmarks Bar") is bar
+    assert not chrome.is_modified
+
+
+def test_edit_bookmark_updates_modified_at(chrome):
+    from datetime import datetime
+    example = find_by_title(chrome.root_folder, "Example")
+    example.modified_at = datetime(2000, 1, 1)
+
+    chrome.edit_bookmark(example, "Example", "https://renamed.example/")
+
+    assert example.modified_at > datetime(2000, 1, 1)

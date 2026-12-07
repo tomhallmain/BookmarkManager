@@ -1,83 +1,113 @@
+import concurrent.futures
+from typing import Callable, Dict, List, Optional
+
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QListWidget, QListWidgetItem, QLabel, QMessageBox, 
-    QInputDialog, QGroupBox, QLineEdit, QCheckBox
+    QListWidget, QListWidgetItem, QLabel, QMessageBox,
+    QGroupBox, QLineEdit, QCheckBox
 )
-from PySide6.QtCore import Qt, QTimer, Signal
-from models.network.service_browser import ServiceBrowser
-from models.network.network_client import NetworkClient
-from models.network.network_handler import NetworkHandler
-from models.network.network_connection_status import NetworkConnectionStatus
-from models.network.network_events import ServiceDiscoveredEvent, ConnectionStatusEvent, NetworkCallType, NetworkConnectionStatusType
-import asyncio
-from typing import List, Dict
-import threading
-from datetime import datetime
-from models.bookmark import Bookmark, BookmarkFolder
-from models.bookmark_manager import BookmarkManager
+from PySide6.QtCore import Qt, QObject, QTimer, Signal
 
+from models.bookmark_manager import BookmarkManager
+from models.network.loop_thread import LoopThread
+from models.network.network_client import NetworkClient
+from models.network.network_connection_status import NetworkConnectionStatus
+from models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
+                                           NetworkCallType, NetworkConnectionStatusType)
+from models.network.network_handler import NetworkHandler
+from models.network.service_browser import ServiceBrowser
+from ui.save_confirmation import confirm_save_while_running
 from utils.logger import logger
 from utils.translations import _
 
+DEFAULT_PORT = 8765
+
+
+class _MainThreadBridge(QObject):
+    """Carries calls from network threads to the Qt main thread. The object
+    lives on the main thread, so its signals are delivered there (queued)
+    whichever thread emits them."""
+    call_done = Signal(object, object)               # callback, concurrent future
+    service_discovered = Signal(object)              # ServiceDiscoveredEvent
+    connection_status = Signal(object)               # ConnectionStatusEvent
+    bookmarks_received = Signal(object, object, str) # dicts, NetworkCallType, peer
+    bookmarks_requested = Signal(object, str, object)  # NetworkCallType, peer, future
+    connection_lost = Signal()
+    peer_error = Signal(str)
+
+
 class NetworkTab(QWidget):
+    """Connect to other instances, share bookmarks with them and sync.
+
+    Threads: the service browser and the client each run on a LoopThread;
+    the NetworkHandler runs on MainWindow's. Everything they report reaches
+    this widget through `_MainThreadBridge`.
+    """
     network_status = Signal(str, bool)  # message, is_error
-    
+    # Received bookmarks were imported into the model; views must redraw.
+    bookmarks_imported = Signal()
+
     def __init__(self, network_handler: NetworkHandler, bookmark_manager: BookmarkManager):
         super().__init__()
         self.network_handler = network_handler
         self.bookmark_manager = bookmark_manager
-        self.network_client = NetworkClient()
-        self.service_browser = ServiceBrowser()
         self.connection_status = NetworkConnectionStatus()
-        
-        # Connect network handler events
-        self.network_handler.add_service_discovered_handler(self.handle_service_discovered)
-        self.network_handler.add_connection_status_handler(self.handle_connection_status)
-        
-        # Connect service browser events
-        self.service_browser.add_discovery_handler(self.handle_service_discovered)
-        
-        # Start service browser in a separate thread
-        self.browser_thread = threading.Thread(target=self._run_browser)
-        self.browser_thread.daemon = True
-        self.browser_thread.start()
-        
-        self.connected_peers: Dict[str, str] = {}  # name -> address
+        self._peer_name: Optional[str] = None
+        self._cleaned_up = False
+
+        self._bridge = _MainThreadBridge()
+        # Bound methods of this widget, so the slots run on its (main) thread.
+        self._bridge.call_done.connect(self._call_done)
+        self._bridge.service_discovered.connect(self.handle_service_discovered)
+        self._bridge.connection_status.connect(self.handle_connection_status)
+        self._bridge.bookmarks_received.connect(self.handle_bookmarks_received)
+        self._bridge.bookmarks_requested.connect(self.handle_bookmarks_requested)
+        self._bridge.connection_lost.connect(self.handle_connection_lost)
+        self._bridge.peer_error.connect(self.handle_peer_error)
+
+        self.network_client = NetworkClient(
+            on_bookmarks_received=lambda bookmarks, call_type: self._bridge.bookmarks_received.emit(
+                bookmarks, call_type, self._peer_name or ""),
+            on_connection_lost=self._bridge.connection_lost.emit,
+            on_peer_error=self._bridge.peer_error.emit,
+        )
+        self.client_thread = LoopThread("network-client").start()
+
+        # Handler and service browser report from their own threads.
+        self.network_handler.add_service_discovered_handler(self._bridge.service_discovered.emit)
+        self.network_handler.add_connection_status_handler(self._bridge.connection_status.emit)
+        self.network_handler.add_bookmarks_received_handler(
+            lambda bookmarks, call_type, peer: self._bridge.bookmarks_received.emit(bookmarks, call_type, peer))
+        self.network_handler.bookmark_provider = self._provide_bookmarks
+
+        self.service_browser = ServiceBrowser()
+        self.service_browser.add_discovery_handler(self._bridge.service_discovered.emit)
+        # The loop keeps running after start() so the browser's periodic
+        # stale-service cleanup runs.
+        self.browser_thread = LoopThread("service-browser").start()
+        self.browser_thread.submit(self.service_browser.start()).add_done_callback(
+            lambda f: _log_failure(f, _("Error starting service browser: {0}")))
+
         self.setup_ui()
         self.setup_timer()
         self.refresh_instances()
 
-    def _run_browser(self):
-        """Run the service browser in a separate thread."""
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(self.service_browser.start())
-        except Exception as e:
-            logger.error(_("Error starting service browser: {0}").format(e), browser="NetworkTab")
-        finally:
-            loop.close()
-
-    async def _cleanup_browser(self):
-        """Clean up service browser resources."""
-        await self.service_browser.stop()
-
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        
+
         # Manual connection section
         manual_group = QGroupBox(_("Manual Connection"))
         manual_layout = QHBoxLayout()
-        
+
         self.host_input = QLineEdit()
         self.host_input.setPlaceholderText(_("Enter IP address or hostname"))
         self.port_input = QLineEdit()
-        self.port_input.setPlaceholderText(_("Port (default: {0})").format(8765))
-        self.port_input.setText("8765")
-        
+        self.port_input.setPlaceholderText(_("Port (default: {0})").format(DEFAULT_PORT))
+        self.port_input.setText(str(DEFAULT_PORT))
+
         connect_button = QPushButton(_("Connect"))
         connect_button.clicked.connect(self.connect_manual)
-        
+
         manual_layout.addWidget(QLabel(_("Host:")))
         manual_layout.addWidget(self.host_input)
         manual_layout.addWidget(QLabel(_("Port:")))
@@ -85,226 +115,293 @@ class NetworkTab(QWidget):
         manual_layout.addWidget(connect_button)
         manual_group.setLayout(manual_layout)
         layout.addWidget(manual_group)
-        
+
         # Auto-discovery section
         auto_group = QGroupBox(_("Automatic Discovery"))
         auto_layout = QVBoxLayout()
-        
+
         self.instance_list = QListWidget()
+        self.instance_list.itemDoubleClicked.connect(self._on_instance_double_clicked)
+        instance_buttons = QHBoxLayout()
+        connect_instance_button = QPushButton(_("Connect to Selected"))
+        connect_instance_button.clicked.connect(self.connect_to_instance)
         refresh_button = QPushButton(_("Refresh"))
         refresh_button.clicked.connect(self.refresh_instances)
-        
+        instance_buttons.addWidget(connect_instance_button)
+        instance_buttons.addWidget(refresh_button)
+
         auto_layout.addWidget(self.instance_list)
-        auto_layout.addWidget(refresh_button)
+        auto_layout.addLayout(instance_buttons)
         auto_group.setLayout(auto_layout)
         layout.addWidget(auto_group)
-        
+
         # Bookmarks section
         bookmarks_group = QGroupBox(_("Bookmark Operations"))
         bookmarks_layout = QVBoxLayout()
-        
+
         # Share options
         share_options = QHBoxLayout()
         self.share_all_checkbox = QCheckBox(_("Share All Bookmarks"))
         self.share_all_checkbox.setChecked(True)  # Default to sharing all
         share_options.addWidget(self.share_all_checkbox)
-        
+
         # Sync options
         sync_options = QHBoxLayout()
         self.sync_checkbox = QCheckBox(_("Enable Two-Way Sync"))
         self.sync_checkbox.setChecked(True)  # Default to enabling sync
         sync_options.addWidget(self.sync_checkbox)
-        
+
         # Operation buttons
         buttons_layout = QHBoxLayout()
         share_button = QPushButton(_("Share Bookmarks"))
         share_button.clicked.connect(self.share_bookmarks)
         sync_button = QPushButton(_("Sync Bookmarks"))
         sync_button.clicked.connect(self.sync_bookmarks)
-        
+
         buttons_layout.addWidget(share_button)
         buttons_layout.addWidget(sync_button)
-        
+
         bookmarks_layout.addLayout(share_options)
         bookmarks_layout.addLayout(sync_options)
         bookmarks_layout.addLayout(buttons_layout)
         bookmarks_group.setLayout(bookmarks_layout)
         layout.addWidget(bookmarks_group)
-        
+
         # Status section
         self.status_label = QLabel(_("Not connected"))
         layout.addWidget(self.status_label)
 
     def setup_timer(self):
-        self.timer = QTimer()
+        self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh_instances)
         self.timer.start(5000)  # Refresh every 5 seconds
+
+    # --- Running client coroutines -------------------------------------------
+
+    def _run(self, coro, on_done: Callable[[concurrent.futures.Future], None]) -> None:
+        """Run `coro` on the client's loop; `on_done(future)` is then called
+        on the Qt main thread."""
+        try:
+            future = self.client_thread.submit(coro)
+        except RuntimeError as e:
+            failed = concurrent.futures.Future()
+            failed.set_exception(e)
+            on_done(failed)
+            return
+        future.add_done_callback(lambda f: self._bridge.call_done.emit(on_done, f))
+
+    def _call_done(self, callback, future):
+        callback(future)
+
+    # --- Connecting ------------------------------------------------------------
 
     def refresh_instances(self):
         """Refresh the list of available instances."""
         self.instance_list.clear()
-        services = self.service_browser.get_available_services()
-        for service in services:
+        for service in self.service_browser.get_available_services():
             item = QListWidgetItem(f"{service['name']} ({service['address']}:{service['port']})")
             item.setData(Qt.UserRole, service)
             self.instance_list.addItem(item)
 
     def connect_manual(self):
         host = self.host_input.text().strip()
-        port = self.port_input.text().strip()
-        
+        port_text = self.port_input.text().strip()
+
         if not host:
             QMessageBox.warning(self, _("Error"), _("Please enter a host address"))
             return
-            
         try:
-            port = int(port) if port else 8765
-            self.network_client.connect(host, port)
-            self.connection_status.update_from_event(ConnectionStatusEvent(
-                service_info={
-                    'name': host,
-                    'address': f"{host}:{port}"
-                },
-                status_type=NetworkConnectionStatusType.CONNECTED
-            ))
-            self.load_bookmarks()
-        except Exception as e:
-            QMessageBox.critical(self, _("Connection Error"), str(e))
-            self.connection_status.update_from_event(ConnectionStatusEvent(
-                error_message=_("Connection failed"),
-                status_type=NetworkConnectionStatusType.ERROR
-            ))
+            port = int(port_text) if port_text else DEFAULT_PORT
+        except ValueError:
+            QMessageBox.warning(self, _("Error"), _("The port must be a number"))
+            return
+        self._connect(host, port, {'name': host, 'address': f"{host}:{port}"})
+
+    def _on_instance_double_clicked(self, item: QListWidgetItem):
+        self.instance_list.setCurrentItem(item)
+        self.connect_to_instance()
 
     def connect_to_instance(self):
         selected = self.instance_list.currentItem()
         if not selected:
             QMessageBox.warning(self, _("Error"), _("Please select an instance to connect to"))
             return
-            
         service = selected.data(Qt.UserRole)
-        try:
-            self.network_client.connect(service['address'], service['port'])
-            self.connection_status.update_from_event(ConnectionStatusEvent(
-                service_info=service,
-                status_type=NetworkConnectionStatusType.CONNECTED
-            ))
-            self.load_bookmarks()
-        except Exception as e:
-            QMessageBox.critical(self, _("Connection Error"), str(e))
-            self.connection_status.update_from_event(ConnectionStatusEvent(
-                error_message=_("Connection failed"),
-                status_type=NetworkConnectionStatusType.ERROR
-            ))
+        self._connect(service['address'], service['port'], service)
 
-    def load_bookmarks(self):
-        # Load bookmarks from your bookmark manager
-        # This is a placeholder - implement your bookmark loading logic
-        pass
+    def _connect(self, host: str, port: int, service_info: Dict):
+        self._peer_name = str(service_info.get('name', host))
+        self.status_label.setText(_("Connecting to {0}:{1}...").format(host, port))
+
+        def done(future):
+            error = _future_error(future)
+            if error is not None:
+                QMessageBox.critical(self, _("Connection Error"),
+                                     _("Failed to connect to {0}:{1}: {2}").format(host, port, error))
+                self.handle_connection_status(ConnectionStatusEvent(
+                    error_message=_("Connection failed"),
+                    status_type=NetworkConnectionStatusType.ERROR
+                ))
+                self.status_label.setText(_("Not connected"))
+            else:
+                self.handle_connection_status(ConnectionStatusEvent(
+                    service_info=service_info,
+                    status_type=NetworkConnectionStatusType.CONNECTED
+                ))
+                self.status_label.setText(_("Connected to {0}").format(self._peer_name))
+
+        self._run(self.network_client.connect(host, port), done)
+
+    # --- Sharing and syncing ---------------------------------------------------
+
+    def _current_bookmark_dicts(self) -> Optional[List[Dict]]:
+        """The current browser's bookmarks as dicts; None (after telling the
+        user) if there are none."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if not browser_instance:
+            QMessageBox.warning(self, _("Warning"), _("No browser selected"))
+            return None
+        bookmarks = browser_instance.get_all_bookmarks()
+        if not bookmarks:
+            QMessageBox.warning(self, _("Warning"), _("No bookmarks to share"))
+            return None
+        return [b.to_dict() for b in bookmarks]
+
+    def _require_connection(self) -> bool:
+        if self.network_client.connected:
+            return True
+        QMessageBox.warning(self, _("Warning"), _("Not connected to another instance"))
+        return False
 
     def share_bookmarks(self):
-        """Share bookmarks with connected peers."""
-        try:
-            if self.share_all_checkbox.isChecked():
-                # Get all bookmarks from the current browser
-                browser = self.bookmark_manager.current_browser
-                if not browser:
-                    QMessageBox.warning(self, _("Warning"), _("No browser selected"))
-                    return
-                
-                # Get the bookmarks for the current browser
-                browser_instance = self.bookmark_manager.get_browser_instance(browser)
-                bookmarks = browser_instance.get_all_bookmarks() if browser_instance else []
-                if not bookmarks:
-                    QMessageBox.warning(self, _("Warning"), _("No bookmarks to share"))
-                    return
-                
-                # Convert bookmarks to dict format for network transmission
-                bookmark_dicts = [b.to_dict() for b in bookmarks]
-                self.network_client.send_bookmarks(bookmark_dicts, NetworkCallType.SHARE_BOOKMARKS)
-                self.network_status.emit(_("All bookmarks shared successfully"), False)
+        """Send the current browser's bookmarks to the connected peer."""
+        if not self.share_all_checkbox.isChecked():
+            # NetworkTab has no bookmark list widget to select from.
+            QMessageBox.information(self, _("Share Bookmarks"),
+                                    _("Sharing selected bookmarks is not available yet. Check \"{0}\" to share all bookmarks.").format(_("Share All Bookmarks")))
+            return
+        if not self._require_connection():
+            return
+        bookmark_dicts = self._current_bookmark_dicts()
+        if bookmark_dicts is None:
+            return
+
+        def done(future):
+            error = _future_error(future)
+            if error is not None:
+                QMessageBox.critical(self, _("Error"), _("Failed to share bookmarks: {0}").format(error))
+                self.network_status.emit(_("Failed to share bookmarks"), True)
             else:
-                # NetworkTab has no bookmark list widget to select from.
-                QMessageBox.information(self, _("Share Bookmarks"),
-                                        _("Sharing selected bookmarks is not available yet. Check \"{0}\" to share all bookmarks.").format(_("Share All Bookmarks")))
-                return
-                
-        except Exception as e:
-            QMessageBox.critical(self, _("Error"), _("Failed to share bookmarks: {0}").format(e))
-            self.network_status.emit(_("Failed to share bookmarks"), True)
+                self.network_status.emit(_("All bookmarks shared successfully"), False)
+
+        self._run(self.network_client.send_bookmarks(bookmark_dicts, NetworkCallType.SHARE_BOOKMARKS), done)
 
     def sync_bookmarks(self):
-        """Sync bookmarks with connected peers."""
-        try:
-            if not self.sync_checkbox.isChecked():
-                QMessageBox.warning(self, _("Warning"), _("Two-way sync is disabled"))
-                return
-                
-            # Get the current browser
-            browser = self.bookmark_manager.current_browser
-            if not browser:
-                QMessageBox.warning(self, _("Warning"), _("No browser selected"))
-                return
-                
-            # Request remote bookmarks
-            self.network_client.request_bookmarks(NetworkCallType.SYNC_BOOKMARKS)
-            self.network_status.emit(_("Sync initiated"), False)
-            
-        except Exception as e:
-            QMessageBox.critical(self, _("Error"), _("Failed to sync bookmarks: {0}").format(e))
-            self.network_status.emit(_("Failed to sync bookmarks"), True)
+        """Two-way sync: send the current browser's bookmarks and ask the peer
+        for theirs. Each side's user confirms what they receive."""
+        if not self.sync_checkbox.isChecked():
+            QMessageBox.warning(self, _("Warning"), _("Two-way sync is disabled"))
+            return
+        if not self._require_connection():
+            return
+        bookmark_dicts = self._current_bookmark_dicts()
+        if bookmark_dicts is None:
+            return
 
-    def handle_bookmarks_received(self, bookmark_dicts: List[Dict], call_type: NetworkCallType):
-        """Handle received bookmarks from peers."""
-        try:
-            if self.sync_checkbox.isChecked():
-                if call_type == NetworkCallType.SYNC_FOLDER_STRUCTURE:
-                    # Handle folder structure sync
-                    remote_bookmarks = [BookmarkFolder.from_dict(d) for d in bookmark_dicts]
-                else:
-                    # Handle individual bookmarks sync
-                    remote_bookmarks = [Bookmark.from_dict(d) for d in bookmark_dicts]
-                
-                # Get the current browser
-                browser = self.bookmark_manager.current_browser
-                if not browser:
-                    QMessageBox.warning(self, _("Warning"), _("No browser selected"))
-                    return
-                
-                # Get local bookmarks
-                browser_instance = self.bookmark_manager.get_browser_instance(browser)
-                local_bookmarks = browser_instance.get_all_bookmarks() if browser_instance else []
-                
-                # Merge bookmarks using the bookmark manager
-                self.bookmark_manager.merge_bookmarks(local_bookmarks, remote_bookmarks)
-                
-                # Save merged bookmarks
-                self.bookmark_manager.save_bookmarks()
-                
-                # Refresh the UI
-                self.parent().parent().load_bookmarks()
-                
-                QMessageBox.information(
-                    self, 
-                    _("Sync Complete"), 
-                    _("Successfully synced {0} bookmarks with local collection").format(len(bookmark_dicts))
-                )
+        async def sync():
+            await self.network_client.send_bookmarks(bookmark_dicts, NetworkCallType.SYNC_BOOKMARKS)
+            await self.network_client.request_bookmarks(NetworkCallType.SYNC_BOOKMARKS)
+
+        def done(future):
+            error = _future_error(future)
+            if error is not None:
+                QMessageBox.critical(self, _("Error"), _("Failed to sync bookmarks: {0}").format(error))
+                self.network_status.emit(_("Failed to sync bookmarks"), True)
             else:
-                QMessageBox.information(
-                    self, 
-                    _("Bookmarks Received"), 
-                    _("Received {0} bookmarks from remote instance").format(len(bookmark_dicts))
-                )
-                
-        except Exception as e:
-            QMessageBox.critical(self, _("Error"), _("Failed to process received bookmarks: {0}").format(e))
-            self.status_label.setText(_("Failed to process received bookmarks"))
+                self.network_status.emit(_("Sync initiated"), False)
+
+        self._run(sync(), done)
+
+    # --- Incoming (all on the Qt main thread, via the bridge) -------------------
+
+    def handle_bookmarks_received(self, bookmark_dicts: List[Dict], call_type: NetworkCallType,
+                                  peer: str):
+        """Offer to import bookmarks a peer sent into the current browser."""
+        peer = peer or _("another instance")
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if browser_instance is None or not browser_instance.can_save:
+            QMessageBox.information(
+                self, _("Bookmarks Received"),
+                _("Received {0} bookmarks from {1}, but the selected browser cannot "
+                  "store them.").format(len(bookmark_dicts), peer))
+            return
+
+        browser = browser_instance.browser_type
+        answer = QMessageBox.question(
+            self, _("Bookmarks Received"),
+            _("{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL "
+              "is already there are skipped.").format(peer, len(bookmark_dicts), browser.value),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        folder_title = _("From {0}").format(peer)
+        added = self.bookmark_manager.import_bookmarks(browser, bookmark_dicts, folder_title)
+        if added == 0:
+            QMessageBox.information(self, _("Bookmarks Received"),
+                                    _("There were no new bookmarks to import"))
+            return
+        self.bookmarks_imported.emit()
+
+        saved = (confirm_save_while_running(self, browser_instance)
+                 and browser_instance.save_bookmarks())
+        message = _("Imported {0} bookmarks into the folder \"{1}\"").format(added, folder_title)
+        if saved:
+            self.network_status.emit(message, False)
+        else:
+            self.network_status.emit(
+                message + " " + _("(not saved yet; use Save All Changes in the Cross-Browser tab)"),
+                True)
+
+    def _provide_bookmarks(self, call_type: NetworkCallType, peer: str) -> concurrent.futures.Future:
+        """NetworkHandler.bookmark_provider. Called on the handler's thread;
+        the answer comes from the main thread."""
+        future = concurrent.futures.Future()
+        self._bridge.bookmarks_requested.emit(call_type, peer, future)
+        return future
+
+    def handle_bookmarks_requested(self, call_type: NetworkCallType, peer: str,
+                                   future: concurrent.futures.Future):
+        """Ask the user whether a peer may have the current browser's
+        bookmarks; resolve `future` with them, or None to refuse."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        bookmarks = browser_instance.get_all_bookmarks() if browser_instance else []
+        result = None
+        if bookmarks:
+            answer = QMessageBox.question(
+                self, _("Bookmark Request"),
+                _("{0} asks for your {1} bookmarks ({2}). Send them?").format(
+                    peer, browser_instance.browser_type.value, len(bookmarks)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if answer == QMessageBox.StandardButton.Yes:
+                result = [b.to_dict() for b in bookmarks]
+        if not future.done():
+            future.set_result(result)
 
     def handle_connection_lost(self):
-        self.connection_status.update_from_event(ConnectionStatusEvent(
+        self.handle_connection_status(ConnectionStatusEvent(
             error_message=_("Connection lost"),
             status_type=NetworkConnectionStatusType.DISCONNECTED
         ))
+        self.status_label.setText(_("Not connected"))
         QMessageBox.warning(self, _("Connection Lost"), _("The connection to the remote instance was lost"))
+
+    def handle_peer_error(self, message: str):
+        """The peer answered with an error, e.g. its user refused a request.
+        The message is protocol text from the peer, shown as is."""
+        self.network_status.emit(_("The other instance reported: {0}").format(message), True)
 
     def handle_service_discovered(self, event: ServiceDiscoveredEvent):
         """Handle a discovered service event"""
@@ -315,7 +412,7 @@ class NetworkTab(QWidget):
         """Handle a connection status event"""
         self.connection_status.update_from_event(event)
         self.network_status.emit(
-            self.connection_status.get_status_message(), 
+            self.connection_status.get_status_message(),
             self.connection_status.is_status_type(NetworkConnectionStatusType.ERROR)
         )
 
@@ -323,22 +420,39 @@ class NetworkTab(QWidget):
         """Get the network connection status object"""
         return self.connection_status
 
+    # --- Shutdown ----------------------------------------------------------------
+
     def closeEvent(self, event):
-        self.service_browser.stop_discovery()
-        self.network_client.disconnect()
+        # Fires only while the tab is a top-level window; inside MainWindow,
+        # MainWindow.closeEvent calls cleanup().
+        self.cleanup()
         super().closeEvent(event)
 
     def cleanup(self):
-        """Clean up resources."""
-        # Create a new event loop for cleanup
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(self._cleanup_browser())
-        except Exception as e:
-            logger.error(_("Error during browser cleanup: {0}").format(e), browser="NetworkTab")
-        finally:
-            loop.close()
-
+        """Disconnect the client, stop the service browser and end both
+        threads. Safe to call more than once."""
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
         self.timer.stop()
-        self.network_client.cleanup() 
+        if self.network_handler.bookmark_provider == self._provide_bookmarks:
+            self.network_handler.bookmark_provider = None
+        for thread, coro in ((self.client_thread, self.network_client.cleanup()),
+                             (self.browser_thread, self.service_browser.stop())):
+            try:
+                thread.run(coro, timeout=5)
+            except Exception as e:
+                logger.error(_("Error during network cleanup: {0}").format(e), browser="NetworkTab")
+            thread.stop()
+
+
+def _future_error(future: concurrent.futures.Future) -> Optional[BaseException]:
+    if future.cancelled():
+        return RuntimeError(_("The operation was cancelled"))
+    return future.exception()
+
+
+def _log_failure(future: concurrent.futures.Future, template: str) -> None:
+    error = _future_error(future)
+    if error is not None:
+        logger.error(template.format(error), browser="NetworkTab")

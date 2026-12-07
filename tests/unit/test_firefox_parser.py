@@ -87,3 +87,10 @@ def test_save_refuses_and_leaves_database_untouched(firefox_file):
 
     assert firefox_file.read_bytes() == before
     assert sorted(p.name for p in firefox_file.parent.iterdir()) == ["places.sqlite"]
+
+
+def test_ids_are_firefox_guids(firefox_file):
+    root = FirefoxParser().parse(firefox_file)
+
+    assert find_by_title(root, "Mozilla").id == "guid-mozilla"
+    assert find_by_title(root, "Bookmarks Toolbar").id == "toolbar_____"

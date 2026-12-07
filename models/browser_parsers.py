@@ -51,7 +51,8 @@ class SafariParser(BrowserParser):
         return self.root_folder
 
     def _parse_folder(self, data: Dict[str, Any]) -> BookmarkFolder:
-        folder = BookmarkFolder(title=data.get('Title', 'Untitled'), source=data)
+        folder = BookmarkFolder(title=data.get('Title', 'Untitled'), source=data,
+                                **_native_id(_safari_id(data)))
 
         for child in data.get('Children', []):
             if child.get('WebBookmarkType') == self.LIST:
@@ -63,6 +64,7 @@ class SafariParser(BrowserParser):
                     url=child.get('URLString', ''),
                     description=child.get('ReadingList', {}).get('PreviewText'),
                     source=child,
+                    **_native_id(_safari_id(child)),
                 ))
 
         return folder
@@ -78,7 +80,7 @@ class SafariParser(BrowserParser):
     def _folder_to_plist(self, folder: BookmarkFolder) -> Dict[str, Any]:
         node = dict(folder.source) if folder.source else {
             'WebBookmarkType': self.LIST,
-            'WebBookmarkUUID': str(uuid.uuid4()).upper(),
+            'WebBookmarkUUID': _safari_uuid(folder.id),
         }
         # A missing Title parses as 'Untitled'; don't add the key unless renamed.
         if node.get('Title', 'Untitled') != folder.title:
@@ -99,7 +101,7 @@ class SafariParser(BrowserParser):
     def _bookmark_to_plist(self, bookmark: Bookmark) -> Dict[str, Any]:
         node = dict(bookmark.source) if bookmark.source else {
             'WebBookmarkType': self.LEAF,
-            'WebBookmarkUUID': str(uuid.uuid4()).upper(),
+            'WebBookmarkUUID': _safari_uuid(bookmark.id),
         }
         node['URLString'] = bookmark.url
         node['URIDictionary'] = {**node.get('URIDictionary', {}), 'title': bookmark.title}
@@ -116,6 +118,31 @@ class SafariParser(BrowserParser):
 
         bookmark.source = node
         return node
+
+
+def _native_id(value) -> Dict[str, str]:
+    """`id=` keyword for an item, from the browser's own identifier.
+
+    Ids then stay the same across reloads, so a tree built before a reload
+    still finds its items. Without an identifier the item keeps its default
+    (a new uuid4).
+    """
+    return {'id': str(value)} if value else {}
+
+
+def _safari_id(node: Dict[str, Any]):
+    """A Safari node's UUID in lower case, the form uuid4 ids take, so an
+    item created in the app keeps its id once saved and reloaded."""
+    value = node.get('WebBookmarkUUID')
+    return value.lower() if isinstance(value, str) else None
+
+
+def _safari_uuid(item_id: str) -> str:
+    """The item's id as a Safari UUID, if it is one; a new UUID otherwise."""
+    try:
+        return str(uuid.UUID(item_id)).upper()
+    except (ValueError, TypeError):
+        return str(uuid.uuid4()).upper()
 
 
 def _keep_unknown_nodes(children: List[Dict], original: List[Dict], is_known) -> List[Dict]:
@@ -181,7 +208,8 @@ class ChromeParser(BrowserParser):
         return self.root_folder
 
     def _parse_folder(self, data: Dict[str, Any]) -> BookmarkFolder:
-        folder = BookmarkFolder(title=data.get('name', 'Untitled'), source=data)
+        folder = BookmarkFolder(title=data.get('name', 'Untitled'), source=data,
+                                **_native_id(_chrome_identity(data)))
 
         for child in data.get('children', []):
             if child.get('type') == 'folder':
@@ -191,6 +219,7 @@ class ChromeParser(BrowserParser):
                     title=child.get('name', 'Untitled'),
                     url=child.get('url', ''),
                     source=child,
+                    **_native_id(_chrome_identity(child)),
                 ))
 
         return folder
@@ -226,7 +255,7 @@ class ChromeParser(BrowserParser):
         self._document = document
 
     def _to_json(self, item: Union[Bookmark, BookmarkFolder]) -> Dict[str, Any]:
-        node = dict(item.source) if item.source else self._new_node()
+        node = dict(item.source) if item.source else self._new_node(item.id)
         node['name'] = item.title
         if isinstance(item, BookmarkFolder):
             node['type'] = 'folder'
@@ -237,14 +266,26 @@ class ChromeParser(BrowserParser):
         item.source = node
         return node
 
-    def _new_node(self) -> Dict[str, Any]:
+    def _new_node(self, item_id: str) -> Dict[str, Any]:
+        try:
+            guid = str(uuid.UUID(item_id))
+        except (ValueError, TypeError):
+            guid = str(uuid.uuid4())
         node = {
             'id': str(self._next_id),
-            'guid': str(uuid.uuid4()),
+            'guid': guid,
             'date_added': _chrome_timestamp(),
         }
         self._next_id += 1
         return node
+
+
+def _chrome_identity(node: Dict[str, Any]):
+    """A Chromium node's stable identifier: its guid, else its numeric id
+    prefixed so it cannot collide with a guid."""
+    if node.get('guid'):
+        return node['guid']
+    return f"chromium-id-{node['id']}" if node.get('id') else None
 
 
 def _chrome_ids(roots: Dict[str, Any]):
@@ -325,10 +366,11 @@ class FirefoxParser(BrowserParser):
             if item_type == self.FOLDER:
                 if parent_id == places_root:
                     title = self.ROOT_TITLES.get(guid, title)
-                items[item_id] = BookmarkFolder(title=title or "Untitled", modified_at=modified)
+                items[item_id] = BookmarkFolder(title=title or "Untitled", modified_at=modified,
+                                                **_native_id(guid))
             elif item_type == self.BOOKMARK:
                 items[item_id] = Bookmark(title=title or url or "Untitled", url=url or "",
-                                          modified_at=modified)
+                                          modified_at=modified, **_native_id(guid))
 
         for item_id, parent_id, *_rest in rows:
             if item_id not in items:

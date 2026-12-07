@@ -53,19 +53,20 @@ class Bookmark:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     browser: Optional[BrowserType] = None  # Inherited from parent folder
     host: Optional[str] = None  # Inherited from parent folder
-    normalized_url: str = field(init=False)  # Computed from url
     # The node as read from the browser's file; writers start from it so data
     # the app does not model survives a save. None for items created in-app.
     source: Optional[Dict] = field(default=None, repr=False, compare=False)
     
-    def __post_init__(self):
-        """Initialize computed fields after instance creation"""
-        self.normalized_url = normalize_url(self.url)
+    @property
+    def normalized_url(self) -> str:
+        """`url` normalized for comparison; follows edits to `url`."""
+        return normalize_url(self.url)
 
     def to_dict(self) -> Dict:
         """Convert a Bookmark object to a dictionary for network transmission."""
         return {
             'id': self.id,
+            'type': self.type.value,
             'title': self.title,
             'url': self.url,
             'description': self.description,
@@ -78,13 +79,11 @@ class Bookmark:
     def from_dict(cls, data: Dict) -> 'Bookmark':
         """Convert a dictionary to a Bookmark object."""
         return cls(
-            id=data.get('id'),
             title=data['title'],
             url=data['url'],
             description=data.get('description'),
             parent_id=data.get('parent_id'),
-            created_at=datetime.fromisoformat(data['created_at']) if data.get('created_at') else None,
-            modified_at=datetime.fromisoformat(data['last_modified']) if data.get('last_modified') else None
+            **_common_from_dict(data),
         )
 
 @dataclass
@@ -163,22 +162,35 @@ class BookmarkFolder:
     def from_dict(cls, data: Dict) -> 'BookmarkFolder':
         """Convert a dictionary to a BookmarkFolder object."""
         folder = cls(
-            id=data.get('id'),
             title=data['title'],
             description=data.get('description'),
             parent_id=data.get('parent_id'),
-            created_at=datetime.fromisoformat(data['created_at']) if data.get('created_at') else None,
-            modified_at=datetime.fromisoformat(data['last_modified']) if data.get('last_modified') else None,
+            **_common_from_dict(data),
             browser=BrowserType(data['browser']) if data.get('browser') else BrowserType.UNKNOWN,
             host=data.get('host', platform.node())
         )
         
         # Recursively create children
         for child_data in data.get('children', []):
-            if child_data['type'] == BookmarkType.FOLDER.value:
+            # A child without 'type' is a bookmark.
+            if child_data.get('type') == BookmarkType.FOLDER.value:
                 child = BookmarkFolder.from_dict(child_data)
             else:
                 child = Bookmark.from_dict(child_data)
             folder.add_child(child)
             
-        return folder 
+        return folder
+
+
+def _common_from_dict(data: Dict) -> Dict:
+    """`id`, `created_at` and `modified_at` keywords from a to_dict() dict.
+    Missing or empty values are left out, so the dataclass defaults (a new
+    id, now) apply."""
+    kwargs = {}
+    if data.get('id'):
+        kwargs['id'] = data['id']
+    if data.get('created_at'):
+        kwargs['created_at'] = datetime.fromisoformat(data['created_at'])
+    if data.get('last_modified'):
+        kwargs['modified_at'] = datetime.fromisoformat(data['last_modified'])
+    return kwargs
