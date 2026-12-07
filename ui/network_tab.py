@@ -4,7 +4,7 @@ from typing import Callable, Dict, List, Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QListWidget, QListWidgetItem, QLabel, QMessageBox,
-    QGroupBox, QLineEdit, QCheckBox
+    QGroupBox, QLineEdit, QCheckBox, QDialog
 )
 from PySide6.QtCore import Qt, QObject, QTimer, Signal
 
@@ -16,6 +16,7 @@ from models.network.network_events import (ServiceDiscoveredEvent, ConnectionSta
                                            NetworkCallType, NetworkConnectionStatusType)
 from models.network.network_handler import NetworkHandler
 from models.network.service_browser import ServiceBrowser
+from ui.bookmark_picker_dialog import BookmarkPickerDialog
 from ui.save_confirmation import confirm_save_while_running
 from utils.logger import logger
 from utils.translations import _
@@ -273,16 +274,33 @@ class NetworkTab(QWidget):
         QMessageBox.warning(self, _("Warning"), _("Not connected to another instance"))
         return False
 
+    def _chosen_bookmark_dicts(self) -> Optional[List[Dict]]:
+        """Bookmarks the user checks in a picker over the current browser's
+        tree; None if they cancel or check nothing."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if not browser_instance or not browser_instance.root_folder:
+            QMessageBox.warning(self, _("Warning"), _("No browser selected"))
+            return None
+        dialog = BookmarkPickerDialog(
+            self, browser_instance.root_folder,
+            _("Share Bookmarks from {0}").format(browser_instance.browser_type.value))
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        chosen = dialog.selected_bookmarks()
+        if not chosen:
+            QMessageBox.warning(self, _("Warning"), _("No bookmarks selected"))
+            return None
+        return [b.to_dict() for b in chosen]
+
     def share_bookmarks(self):
-        """Send the current browser's bookmarks to the connected peer."""
-        if not self.share_all_checkbox.isChecked():
-            # NetworkTab has no bookmark list widget to select from.
-            QMessageBox.information(self, _("Share Bookmarks"),
-                                    _("Sharing selected bookmarks is not available yet. Check \"{0}\" to share all bookmarks.").format(_("Share All Bookmarks")))
-            return
+        """Send the current browser's bookmarks to the connected peer: all of
+        them, or with "Share All Bookmarks" unchecked, those the user picks."""
         if not self._require_connection():
             return
-        bookmark_dicts = self._current_bookmark_dicts()
+        if self.share_all_checkbox.isChecked():
+            bookmark_dicts = self._current_bookmark_dicts()
+        else:
+            bookmark_dicts = self._chosen_bookmark_dicts()
         if bookmark_dicts is None:
             return
 
@@ -292,7 +310,8 @@ class NetworkTab(QWidget):
                 QMessageBox.critical(self, _("Error"), _("Failed to share bookmarks: {0}").format(error))
                 self.network_status.emit(_("Failed to share bookmarks"), True)
             else:
-                self.network_status.emit(_("All bookmarks shared successfully"), False)
+                self.network_status.emit(
+                    _("Shared {0} bookmarks").format(len(bookmark_dicts)), False)
 
         self._run(self.network_client.send_bookmarks(bookmark_dicts, NetworkCallType.SHARE_BOOKMARKS), done)
 

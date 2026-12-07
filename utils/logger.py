@@ -5,14 +5,22 @@ from datetime import datetime
 from pathlib import Path
 from utils.app_paths import app_data_dir
 
+# The current log file, set by setup_logging().
+log_file: Path = None
+
+
 # Configure logging
 def setup_logging():
-    """Configure logging for the application"""
+    """Configure logging for the application. The startup message is logged
+    by main.py: it must be translated, and utils.translations imports this
+    module, so importing it back here would be circular."""
+    global log_file
     log_dir = app_data_dir() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     
     # Define log file paths
     current_log = log_dir / "bookmark_manager.log"
+    log_file = current_log
     backup_log = log_dir / f"bookmark_manager_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
     
     # Rotate logs if current log exists
@@ -66,10 +74,6 @@ def setup_logging():
     ]
     for module in debug_modules:
         logging.getLogger(module).setLevel(logging.DEBUG)
-    
-    # Log startup message
-    logger = logging.getLogger("BookmarkManager")
-    logger.info(f"Application started - Log file created at {current_log}")
 
 # Create logger instance with context
 class ContextLogger(logging.LoggerAdapter):

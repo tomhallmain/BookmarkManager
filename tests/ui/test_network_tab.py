@@ -163,3 +163,84 @@ def test_cleanup_releases_the_handlers_provider(network_tab):
     network_tab.cleanup()
 
     assert network_tab.network_handler.bookmark_provider is None
+
+
+# --- Sharing selected bookmarks -------------------------------------------------------
+
+def picker(qtbot, manager):
+    from ui.bookmark_picker_dialog import BookmarkPickerDialog
+    root = manager.get_browser_instance(BrowserType.CHROME).root_folder
+    dialog = BookmarkPickerDialog(None, root, "Pick")
+    qtbot.addWidget(dialog)
+    return dialog
+
+
+def picker_item(dialog, title):
+    return next(i for i in dialog.items() if i.text(0) == title)
+
+
+def test_picker_starts_with_nothing_checked(qtbot, network_tab, chrome_manager):
+    assert picker(qtbot, chrome_manager).selected_bookmarks() == []
+
+
+def test_checking_a_folder_selects_its_bookmarks(qtbot, network_tab, chrome_manager):
+    dialog = picker(qtbot, chrome_manager)
+
+    picker_item(dialog, "Dev").setCheckState(0, Qt.CheckState.Checked)
+
+    assert [b.title for b in dialog.selected_bookmarks()] == ["Python Docs"]
+
+
+def test_checking_a_bookmark_selects_only_it(qtbot, network_tab, chrome_manager):
+    dialog = picker(qtbot, chrome_manager)
+
+    picker_item(dialog, "Example").setCheckState(0, Qt.CheckState.Checked)
+
+    assert [b.title for b in dialog.selected_bookmarks()] == ["Example"]
+    assert picker_item(dialog, "Bookmarks Bar").checkState(0) == Qt.CheckState.PartiallyChecked
+
+
+def record_sends(qtbot, network_tab, monkeypatch):
+    sent = []
+
+    async def send_bookmarks(bookmarks, call_type=NetworkCallType.SHARE_BOOKMARKS):
+        sent.append(([b["title"] for b in bookmarks], call_type))
+
+    monkeypatch.setattr(network_tab.network_client, "send_bookmarks", send_bookmarks)
+    monkeypatch.setattr(network_tab.network_client, "connected", True)
+    return sent
+
+
+def test_share_selected_sends_only_the_checked(qtbot, network_tab, monkeypatch):
+    from tests.ui.conftest import accept_dialogs
+    sent = record_sends(qtbot, network_tab, monkeypatch)
+    network_tab.share_all_checkbox.setChecked(False)
+    accept_dialogs(monkeypatch, before_accept=lambda dialog: picker_item(dialog, "Example")
+                   .setCheckState(0, Qt.CheckState.Checked))
+
+    network_tab.share_bookmarks()
+
+    qtbot.waitUntil(lambda: bool(sent), timeout=2000)
+    assert sent == [(["Example"], NetworkCallType.SHARE_BOOKMARKS)]
+
+
+def test_share_selected_cancelled_or_empty_sends_nothing(qtbot, network_tab, monkeypatch):
+    from tests.ui.conftest import accept_dialogs
+    sent = record_sends(qtbot, network_tab, monkeypatch)
+    network_tab.share_all_checkbox.setChecked(False)
+
+    network_tab.share_bookmarks()  # the modal guard rejects the dialog
+    accept_dialogs(monkeypatch)    # accepted with nothing checked
+    network_tab.share_bookmarks()
+    qtbot.wait(100)
+
+    assert sent == []
+
+
+def test_share_all_sends_every_bookmark(qtbot, network_tab, monkeypatch):
+    sent = record_sends(qtbot, network_tab, monkeypatch)
+
+    network_tab.share_bookmarks()
+
+    qtbot.waitUntil(lambda: bool(sent), timeout=2000)
+    assert sorted(sent[0][0]) == ["Example", "Python Docs"]

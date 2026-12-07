@@ -36,6 +36,14 @@ def test_log_file_is_in_bootstrap_dir():
         assert _inside(handler.baseFilename, _bootstrap_tmp)
 
 
+def test_log_file_path_is_published_for_the_startup_message():
+    """main.py logs the startup message with utils.logger.log_file."""
+    from utils import logger as logging_setup
+
+    assert logging_setup.log_file.name == "bookmark_manager.log"
+    assert _inside(str(logging_setup.log_file), _bootstrap_tmp)
+
+
 def test_default_path_manager_resolves_into_test_home(fake_home):
     pm = PathManager()
     assert pm.home.resolve() == fake_home.resolve()
