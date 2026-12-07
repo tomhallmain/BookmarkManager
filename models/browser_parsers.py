@@ -180,19 +180,10 @@ class EdgeParser(ChromeParser):
 
 class FirefoxParser(BrowserParser):
     """Parser for Firefox bookmarks (SQLite database format)"""
-    
-    def _get_profile_path(self) -> Path:
-        """Get the path to the Firefox profile directory"""
-        firefox_path = Path.home() / 'Library/Application Support/Firefox/Profiles'
-        profiles = list(firefox_path.glob('*.default*'))
-        if not profiles:
-            raise FileNotFoundError("No Firefox profile found")
-        return profiles[0]
 
     def parse(self, file_path: Union[str, Path]) -> BookmarkFolder:
         """Parse bookmarks from Firefox's SQLite database"""
-        profile_path = self._get_profile_path()
-        db_path = profile_path / 'places.sqlite'
+        db_path = Path(file_path)
         
         # Create a temporary copy of the database to avoid locking issues
         temp_db = db_path.with_suffix('.sqlite.tmp')
@@ -252,8 +243,7 @@ class FirefoxParser(BrowserParser):
         if not self.root_folder:
             raise ValueError("No bookmarks to save")
         
-        profile_path = self._get_profile_path()
-        db_path = profile_path / 'places.sqlite'
+        db_path = Path(file_path)
         
         # Create a temporary copy of the database
         temp_db = db_path.with_suffix('.sqlite.tmp')

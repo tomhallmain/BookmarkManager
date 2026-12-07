@@ -4,3 +4,5 @@ websockets>=11.0.3
 pynacl>=1.5.0
 zeroconf>=0.38.7
 appdirs>=1.4.4
+pytest>=8.0.0
+pytest-qt>=4.4.0

@@ -9,9 +9,9 @@ from utils.translations import _
 class BookmarkManager:
     """Manages bookmarks across multiple browsers"""
     
-    def __init__(self):
+    def __init__(self, path_manager: Optional[PathManager] = None):
         self._browser_instances: Dict[BrowserType, BrowserBookmarks] = {}
-        self._path_manager = PathManager()
+        self._path_manager = path_manager or PathManager()
         self.is_modified = False  # Track if any changes have been made
         self._available_browsers: Optional[List[BrowserType]] = None  # Cache for available browsers
         self._current_browser: Optional[BrowserType] = None  # Currently selected browser

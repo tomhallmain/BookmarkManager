@@ -7,9 +7,11 @@ from .bookmark import BrowserType
 class PathManager:
     """Manages platform-specific paths for browser bookmarks"""
     
-    def __init__(self):
-        self._system = platform.system().lower()
-        self._home = Path.home()
+    def __init__(self, home: Optional[Path] = None, system: Optional[str] = None):
+        """`home` and `system` default to the current user and OS; tests pass a
+        temp directory and an OS name ("darwin", "windows", "linux")."""
+        self._system = (system or platform.system()).lower()
+        self._home = Path(home) if home is not None else Path.home()
         
         # Define base paths for different browsers on different platforms
         self._base_paths = {

@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 import shutil
 from datetime import datetime
@@ -10,7 +11,10 @@ def setup_logging():
     """Configure logging for the application"""
     # Get the appropriate app data directory
     app_name = "BookmarkManager"
-    log_dir = Path(user_data_dir(app_name)) / "logs"
+    # BOOKMARKMANAGER_APP_DATA_DIR replaces the app data root; the test suite
+    # sets it so importing the app never rotates or deletes the real log files.
+    app_data_dir = os.environ.get("BOOKMARKMANAGER_APP_DATA_DIR") or user_data_dir(app_name)
+    log_dir = Path(app_data_dir) / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     
     # Define log file paths
