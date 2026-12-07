@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon, QAction
 from models.bookmark_manager import BookmarkManager
 from models.browser_bookmarks import BrowserBookmarks
 from models.bookmark import Bookmark, BookmarkFolder
+from ui.save_confirmation import confirm_save_while_running
 from utils.logger import logger
 from utils.translations import _
 
@@ -154,6 +155,8 @@ class BookmarkTab(QWidget):
             return
             
         bookmark_item = browser_instance.root_folder.find_child(item_id)
+        # Edits to a browser that cannot be saved would be lost.
+        editable = browser_instance.can_save
         
         if isinstance(bookmark_item, Bookmark):
             # Bookmark actions
@@ -161,13 +164,16 @@ class BookmarkTab(QWidget):
             open_action.triggered.connect(lambda: self.open_bookmark(bookmark_item))
             menu.addAction(open_action)
             
-            edit_action = QAction(_("Edit"), self)
-            edit_action.triggered.connect(lambda: self.edit_bookmark(bookmark_item))
-            menu.addAction(edit_action)
-            
-            delete_action = QAction(_("Delete"), self)
-            delete_action.triggered.connect(lambda: self.delete_bookmark(item_id))
-            menu.addAction(delete_action)
+            if editable:
+                edit_action = QAction(_("Edit"), self)
+                edit_action.triggered.connect(lambda: self.edit_bookmark(bookmark_item))
+                menu.addAction(edit_action)
+                
+                delete_action = QAction(_("Delete"), self)
+                delete_action.triggered.connect(lambda: self.delete_bookmark(item_id))
+                menu.addAction(delete_action)
+        elif not editable:
+            return
         else:
             # Folder actions
             add_bookmark_action = QAction(_("Add Bookmark"), self)
@@ -189,6 +195,22 @@ class BookmarkTab(QWidget):
         import webbrowser
         webbrowser.open(bookmark.url)
         
+    def _save(self, browser_instance: BrowserBookmarks) -> bool:
+        """Save after an action, unless the user declines because the browser
+        is running. Then the change stays in memory, marked modified, and the
+        tree shows it; the caller must not reload from disk."""
+        if not confirm_save_while_running(self, browser_instance):
+            # edit_bookmark changes the item directly, which sets no flag.
+            browser_instance.is_modified = True
+            self.tree.clear()
+            self.populate_tree(browser_instance.root_folder)
+            self.status_message.emit(
+                _("Not saved: {0} is running. Close it, then use Save All Changes "
+                  "in the Cross-Browser tab.").format(browser_instance.browser_type.value), True)
+            return False
+        browser_instance.save_bookmarks()
+        return True
+
     def edit_bookmark(self, bookmark: Bookmark):
         """Edit a bookmark's title and URL"""
         dialog = QDialog(self)
@@ -216,8 +238,7 @@ class BookmarkTab(QWidget):
             bookmark.title = title_edit.text()
             bookmark.url = url_edit.text()
             browser_instance = self.bookmark_manager.get_current_browser_instance()
-            if browser_instance:
-                browser_instance.save_bookmarks()
+            if browser_instance and self._save(browser_instance):
                 self.load_bookmarks()
                 self.status_message.emit(_("Bookmark updated successfully"), False)
                 
@@ -252,9 +273,9 @@ class BookmarkTab(QWidget):
                 browser_instance = self.bookmark_manager.get_current_browser_instance()
                 if browser_instance:
                     browser_instance.add_bookmark(title, url, parent_id)
-                    browser_instance.save_bookmarks()
-                    self.load_bookmarks()
-                    self.status_message.emit(_("Bookmark added successfully"), False)
+                    if self._save(browser_instance):
+                        self.load_bookmarks()
+                        self.status_message.emit(_("Bookmark added successfully"), False)
             else:
                 QMessageBox.warning(self, _("Error"), _("Title and URL are required"))
                 self.status_message.emit(_("Failed to add bookmark - missing fields"), True)
@@ -266,16 +287,16 @@ class BookmarkTab(QWidget):
             browser_instance = self.bookmark_manager.get_current_browser_instance()
             if browser_instance:
                 browser_instance.add_folder(title, parent_id)
-                browser_instance.save_bookmarks()
-                self.load_bookmarks()
+                if self._save(browser_instance):
+                    self.load_bookmarks()
             
     def delete_bookmark(self, item_id: str):
         """Delete a bookmark or folder"""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         if browser_instance and browser_instance.delete_item(item_id):
-            browser_instance.save_bookmarks()
-            self.load_bookmarks()
-            self.status_message.emit(_("Item deleted successfully"), False)
+            if self._save(browser_instance):
+                self.load_bookmarks()
+                self.status_message.emit(_("Item deleted successfully"), False)
         else:
             QMessageBox.critical(self, _("Error"), _("Failed to delete item"))
             self.status_message.emit(_("Failed to delete item"), True) 

@@ -29,10 +29,6 @@ def test_search_all_bookmarks(manager):
     assert [b.title for b in manager.search_all_bookmarks("docs")] == ["Python Docs"]
 
 
-@pytest.mark.xfail(
-    reason="Edits set BrowserBookmarks.is_modified only; BookmarkManager."
-           "is_modified stays False, so MainWindow never saves on close",
-)
 def test_edit_marks_manager_modified(manager):
     manager.load_all_browsers()
     manager.current_browser = BrowserType.CHROME
@@ -44,10 +40,6 @@ def test_edit_marks_manager_modified(manager):
     assert manager.is_modified
 
 
-@pytest.mark.xfail(
-    reason="BrowserBookmarks.save_bookmarks never resets is_modified, so a "
-           "saved browser still looks unsaved",
-)
 def test_successful_save_clears_modified(darwin_paths, safari_file):
     manager = BookmarkManager(path_manager=darwin_paths)
     manager.load_all_browsers()
@@ -59,3 +51,16 @@ def test_successful_save_clears_modified(darwin_paths, safari_file):
 
     assert not instance.is_modified
     assert not manager.is_modified
+
+
+def test_save_all_skips_listed_browsers(manager, chrome_file):
+    manager.load_all_browsers()
+    instance = manager.get_browser_instance(BrowserType.CHROME)
+    bar = find_by_title(instance.root_folder, "Bookmarks Bar")
+    instance.add_bookmark("New", "https://new.example/", parent_id=bar.id)
+    before = chrome_file.read_bytes()
+
+    assert manager.save_all_bookmarks(skip=[BrowserType.CHROME]) == {}
+
+    assert chrome_file.read_bytes() == before
+    assert manager.is_modified

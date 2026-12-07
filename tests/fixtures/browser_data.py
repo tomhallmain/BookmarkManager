@@ -73,28 +73,46 @@ CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url LONGVARCHAR UNIQUE);
 CREATE TABLE moz_bookmarks (
     id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER DEFAULT NULL,
     parent INTEGER, position INTEGER, title LONGVARCHAR,
-    lastModified INTEGER DEFAULT 0
+    lastModified INTEGER DEFAULT 0, guid TEXT UNIQUE
 );
 """
 
 
 def write_firefox_places(db_path: Path) -> None:
-    """Minimal `places.sqlite` using Firefox's real type codes
-    (1 = bookmark, 2 = folder): root(1) > toolbar(3) > "Mozilla"."""
+    """Minimal `places.sqlite` with Firefox's type codes (1 = bookmark,
+    2 = folder, 3 = separator) and root guids:
+
+    root > menu, toolbar > [Mozilla, separator, Archive > Projects > Docs],
+           tags > python > (tag entry)
+
+    "Projects" (id 20) sits in "Archive" (id 40), so rows ordered by parent
+    list Docs before the row that creates Projects, as after moving a folder.
+    "Docs" has a NULL lastModified.
+    """
     ts = 1_700_000_000_000_000  # microseconds, as Firefox stores them
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     try:
         conn.executescript(FIREFOX_SCHEMA)
-        conn.execute("INSERT INTO moz_places (id, url) VALUES (1, 'https://www.mozilla.org/')")
+        conn.executemany("INSERT INTO moz_places (id, url) VALUES (?, ?)", [
+            (1, "https://www.mozilla.org/"),
+            (2, "https://docs.python.org/3/"),
+        ])
         conn.executemany(
-            "INSERT INTO moz_bookmarks (id, type, fk, parent, position, title, lastModified)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO moz_bookmarks (id, type, fk, parent, position, title, lastModified, guid)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                (1, 2, None, 0, 0, "", ts),
-                (2, 2, None, 1, 0, "menu", ts),
-                (3, 2, None, 1, 1, "toolbar", ts),
-                (10, 1, 1, 3, 0, "Mozilla", ts),
+                (1, 2, None, 0, 0, "", ts, "root________"),
+                (2, 2, None, 1, 0, "menu", ts, "menu________"),
+                (3, 2, None, 1, 1, "toolbar", ts, "toolbar_____"),
+                (4, 2, None, 1, 2, "tags", ts, "tags________"),
+                (10, 1, 1, 3, 0, "Mozilla", ts, "guid-mozilla"),
+                (11, 3, None, 3, 1, None, ts, "guid-separator"),
+                (40, 2, None, 3, 2, "Archive", ts, "guid-archive"),
+                (20, 2, None, 40, 0, "Projects", ts, "guid-projects"),
+                (12, 1, 2, 20, 0, "Docs", None, "guid-docs"),
+                (13, 2, None, 4, 0, "python", ts, "guid-tag-python"),
+                (14, 1, 2, 13, 0, None, ts, "guid-tag-entry"),
             ],
         )
         conn.commit()

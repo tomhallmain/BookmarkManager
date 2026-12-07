@@ -255,3 +255,14 @@ def opened_urls(monkeypatch):
 def fake_home(isolated_singletons):
     """The test's home dir; also what Path.home() returns during the test."""
     return isolated_singletons
+
+
+@pytest.fixture(autouse=True)
+def running_processes(monkeypatch):
+    """Replace the OS process list with a set the test controls (empty by
+    default), so a browser the user has open never changes a test's outcome.
+    Add names such as "chrome" to simulate a running browser."""
+    from models import browser_process
+    names = set()
+    monkeypatch.setattr(browser_process, "running_process_names", lambda: set(names))
+    return names

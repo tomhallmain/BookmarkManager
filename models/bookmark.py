@@ -54,6 +54,9 @@ class Bookmark:
     browser: Optional[BrowserType] = None  # Inherited from parent folder
     host: Optional[str] = None  # Inherited from parent folder
     normalized_url: str = field(init=False)  # Computed from url
+    # The node as read from the browser's file; writers start from it so data
+    # the app does not model survives a save. None for items created in-app.
+    source: Optional[Dict] = field(default=None, repr=False, compare=False)
     
     def __post_init__(self):
         """Initialize computed fields after instance creation"""
@@ -97,6 +100,8 @@ class BookmarkFolder:
     children: List[Union['Bookmark', 'BookmarkFolder']] = field(default_factory=list)
     browser: BrowserType = BrowserType.UNKNOWN
     host: str = field(default_factory=lambda: platform.node())
+    # See Bookmark.source.
+    source: Optional[Dict] = field(default=None, repr=False, compare=False)
 
     def add_child(self, child: Union['Bookmark', 'BookmarkFolder']) -> None:
         """Add a child bookmark or folder to this folder"""

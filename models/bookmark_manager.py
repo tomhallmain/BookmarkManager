@@ -12,10 +12,18 @@ class BookmarkManager:
     def __init__(self, path_manager: Optional[PathManager] = None):
         self._browser_instances: Dict[BrowserType, BrowserBookmarks] = {}
         self._path_manager = path_manager or PathManager()
-        self.is_modified = False  # Track if any changes have been made
         self._available_browsers: Optional[List[BrowserType]] = None  # Cache for available browsers
         self._current_browser: Optional[BrowserType] = None  # Currently selected browser
     
+    @property
+    def is_modified(self) -> bool:
+        """Whether any browser has unsaved changes."""
+        return any(i.is_modified for i in self._browser_instances.values())
+
+    def modified_instances(self) -> List[BrowserBookmarks]:
+        """The browsers with unsaved changes."""
+        return [i for i in self._browser_instances.values() if i.is_modified]
+
     @property
     def current_browser(self) -> Optional[BrowserType]:
         """Get the currently selected browser"""
@@ -77,7 +85,6 @@ class BookmarkManager:
             success = instance.load_browser_bookmarks()
             results[browser] = success
         
-        self.is_modified = False  # Reset modified flag after loading
         return results
     
     def get_browser_instance(self, browser: BrowserType) -> Optional[BrowserBookmarks]:
@@ -113,12 +120,12 @@ class BookmarkManager:
         results.sort(key=lambda x: x[0], reverse=True)
         return [bookmark for _, bookmark in results]
     
-    def save_all_bookmarks(self) -> Dict[BrowserType, bool]:
-        """Save bookmarks for all loaded browsers"""
+    def save_all_bookmarks(self, skip: Optional[List[BrowserType]] = None) -> Dict[BrowserType, bool]:
+        """Save every browser with unsaved changes, except those in `skip`.
+        The result maps each browser a save was attempted for to its success;
+        the others are left out and their files are not touched."""
         results = {}
-        for browser, instance in self._browser_instances.items():
-            results[browser] = instance.save_bookmarks()
-        
-        if any(results.values()):  # If any save was successful
-            self.is_modified = False  # Reset modified flag after saving
+        for instance in self.modified_instances():
+            if instance.browser_type not in (skip or []):
+                results[instance.browser_type] = instance.save_bookmarks()
         return results 

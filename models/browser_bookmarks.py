@@ -1,12 +1,19 @@
+from datetime import datetime
 from typing import List, Optional, Union, Dict
 from pathlib import Path
 import os
+import shutil
 
 from .bookmark import Bookmark, BookmarkFolder, BrowserType
-from .browser_parsers import SafariParser, ChromeParser, EdgeParser, FirefoxParser
+from .browser_parsers import SafariParser, ChromeParser, FirefoxParser
 from .path_manager import PathManager
 from utils.utils import url_similarity, logger
+from utils.app_paths import app_data_dir
 from utils.translations import _
+
+# Older backups beyond this many per browser are deleted.
+MAX_BACKUPS_PER_BROWSER = 10
+
 
 class BrowserBookmarks:
     """Manages bookmarks for a single browser instance"""
@@ -16,15 +23,17 @@ class BrowserBookmarks:
         self.root_folder = None
         self.path_manager = path_manager
         self.is_modified = False
+        self._backed_up = False  # once per session, see save_bookmarks
+        # Set once the user chose to save although the browser was running,
+        # so they are not asked again this session.
+        self.save_while_running_confirmed = False
         
         # Initialize the appropriate parser based on browser type
         if browser == BrowserType.SAFARI:
             self.parser = SafariParser()
         elif browser == BrowserType.FIREFOX:
             self.parser = FirefoxParser()
-        elif browser == BrowserType.EDGE:
-            self.parser = EdgeParser()
-        else:  # All Chromium-based browsers use Chrome's format
+        else:  # All Chromium-based browsers, Edge included, use Chrome's format
             self.parser = ChromeParser()
 
     def has_valid_bookmark_path(self) -> bool:
@@ -106,58 +115,76 @@ class BrowserBookmarks:
             # Parse the main bookmarks file
             self.root_folder = self.parser.parse(bookmark_paths[0])
             
-            # For Chromium-based browsers, we need to handle the root structure
-            if self.browser_type.is_chromium_based():
-                logger.debug(f"Initial root folder title: {self.root_folder.title}", browser=self.browser_type.value)
-                logger.debug(f"Initial root folder children: {[child.title for child in self.root_folder.children]}", browser=self.browser_type.value)
-                
-                # Create a new root folder to hold all the special folders
-                new_root = BookmarkFolder(title="Bookmarks")
-                
-                # The parser should have created three folders: bookmark_bar, other, and synced
-                # We need to rename them appropriately
-                for child in self.root_folder.children:
-                    if isinstance(child, BookmarkFolder):
-                        if child.title == "Bookmarks Bar":  # bookmark_bar
-                            new_root.add_child(child)
-                            logger.debug(f"Added Bookmarks Bar folder with {len(child.children)} children", browser=self.browser_type.value)
-                        elif child.title == "Other Bookmarks":  # other
-                            new_root.add_child(child)
-                            logger.debug(f"Added Other Bookmarks folder with {len(child.children)} children", browser=self.browser_type.value)
-                        elif child.title == "Mobile Bookmarks":  # synced
-                            new_root.add_child(child)
-                            logger.debug(f"Added Mobile Bookmarks folder with {len(child.children)} children", browser=self.browser_type.value)
-                    else:
-                        logger.debug(f"Skipped non-folder item: {type(child)} with title '{child.title}'", browser=self.browser_type.value)
-                
-                logger.debug(f"Final root folder children: {[child.title for child in new_root.children]}", browser=self.browser_type.value)
-                # Set the new root folder
-                self.root_folder = new_root
-            
             # Set the browser type for the entire bookmark tree
             self.root_folder.set_browser(self.browser_type)
+            self.is_modified = False
             return True
         except Exception as e:
             logger.error(_("Error loading bookmarks: {0}").format(e), browser=self.browser_type.value)
             return False
 
+    @property
+    def can_save(self) -> bool:
+        """Whether this browser's bookmarks may be written back at all."""
+        return self.parser.can_save
+
     def save_bookmarks(self) -> bool:
-        """Save current bookmarks back to the browser's file"""
+        """Save current bookmarks back to the browser's file.
+
+        The first save of a session backs the file up (see `_back_up`). The
+        new content is written to a temp file next to the original and moved
+        over it, so a failed write leaves the original intact.
+        """
         if not self.parser or not self.root_folder:
             return False
-        
+        if not self.can_save:
+            logger.warning(_("Saving is not supported for this browser"), browser=self.browser_type.value)
+            return False
+
+        temp_path = None
         try:
             bookmark_paths = self.path_manager.get_bookmark_paths(self.browser_type)
             if not bookmark_paths:
                 return False
-                
-            # Save to the main bookmarks file
-            self.parser.save(bookmark_paths[0])
+            path = Path(bookmark_paths[0])
 
+            if path.exists() and not self._backed_up:
+                self._back_up(path)
+                self._backed_up = True
+
+            temp_path = path.with_name(f".{path.name}.bookmarkmanager-tmp")
+            self.parser.save(temp_path)
+            if path.exists():
+                # The temp file got default permissions; keep the original's.
+                shutil.copymode(path, temp_path)
+            os.replace(temp_path, path)
+            temp_path = None
+
+            self.is_modified = False
+            logger.info(_("Saved bookmarks to {0}").format(path), browser=self.browser_type.value)
             return True
         except Exception as e:
             logger.error(_("Error saving bookmarks: {0}").format(e), browser=self.browser_type.value)
             return False
+        finally:
+            if temp_path is not None and temp_path.exists():
+                temp_path.unlink()
+
+    def _back_up(self, path: Path) -> None:
+        """Copy `path` to <app data>/backups/<browser>/<timestamp>_<name>,
+        keeping the newest MAX_BACKUPS_PER_BROWSER. Raises on failure, so
+        nothing is written without a backup."""
+        backup_dir = app_data_dir() / "backups" / self.browser_type.value
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        target = backup_dir / f"{stamp}_{path.name}"
+        shutil.copy2(path, target)
+        logger.info(_("Backed up bookmarks to {0}").format(target), browser=self.browser_type.value)
+
+        # The timestamp prefix makes name order chronological.
+        backups = sorted(p for p in backup_dir.iterdir() if p.is_file())
+        for old in backups[:-MAX_BACKUPS_PER_BROWSER]:
+            old.unlink()
 
     def add_bookmark(self, title: str, url: str, parent_id: Optional[str] = None) -> Optional[Bookmark]:
         """Add a new bookmark to the specified folder"""

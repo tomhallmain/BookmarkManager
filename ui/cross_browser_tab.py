@@ -9,6 +9,7 @@ from typing import Optional
 from models.bookmark_manager import BookmarkManager
 from models.bookmark import Bookmark, BrowserType
 from utils.utils import are_urls_similar, url_similarity, logger
+from ui.save_confirmation import confirm_save_while_running
 from utils.translations import _
 
 class CrossBrowserTab(QWidget):
@@ -158,14 +159,31 @@ class CrossBrowserTab(QWidget):
     def save_all_changes(self):
         """Save changes to all browsers"""
         logger.info("Saving changes to all browsers")
-        results = self.bookmark_manager.save_all_bookmarks()
-        success_count = sum(1 for success in results.values() if success)
+        modified = self.bookmark_manager.modified_instances()
+        if not modified:
+            QMessageBox.information(self, _("Save"), _("There are no unsaved changes"))
+            return
+
+        declined = [i.browser_type for i in modified
+                    if not confirm_save_while_running(self, i)]
+        results = self.bookmark_manager.save_all_bookmarks(skip=declined)
+
+        failed = [browser.value for browser, success in results.items() if not success]
+        success_count = len(results) - len(failed)
         if success_count > 0:
             logger.info(_("Successfully saved changes to {0} browsers").format(success_count))
-            QMessageBox.information(self, _("Success"), _("Saved changes to {0} browsers").format(success_count))
+
+        problems = []
+        if failed:
+            logger.warning(_("Failed to save changes to: {0}").format(", ".join(failed)))
+            problems.append(_("Failed to save changes to: {0}").format(", ".join(failed)))
+        if declined:
+            problems.append(_("Not saved because the browser is running: {0}").format(
+                ", ".join(b.value for b in declined)))
+        if problems:
+            QMessageBox.warning(self, _("Warning"), "\n".join(problems))
         else:
-            logger.warning(_("No changes were saved to any browser"))
-            QMessageBox.warning(self, _("Warning"), _("No changes were saved"))
+            QMessageBox.information(self, _("Success"), _("Saved changes to {0} browsers").format(success_count))
     
     def search_bookmarks(self):
         """Search for bookmarks across all browsers"""

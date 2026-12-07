@@ -16,6 +16,7 @@ from utils.logger import logger
 from utils.translations import _
 from ui.network_tab import NetworkTab
 from ui.bookmark_tab import BookmarkTab
+from ui.save_confirmation import confirm_save_while_running
 from models.network.network_handler import NetworkHandler
 from ui.app_style import AppStyle
 import asyncio
@@ -152,6 +153,12 @@ class MainWindow(QMainWindow):
             
     def closeEvent(self, event):
         """Handle window close event"""
+        # Decide on saving first: declining keeps the window open.
+        modified = self.bookmark_manager.modified_instances()
+        if not all(confirm_save_while_running(self, i, closing=True) for i in modified):
+            event.ignore()
+            return
+
         logger.info(_("Main window closing, cleaning up resources"))
         
         # Stop network handler in a separate thread
@@ -160,8 +167,7 @@ class MainWindow(QMainWindow):
         stop_thread.start()
         stop_thread.join(timeout=5)  # Wait up to 5 seconds for cleanup
         
-        # Only save bookmarks if they've been modified
-        if self.bookmark_manager.is_modified:
+        if modified:
             logger.info(_("Saving modified bookmarks before closing"))
             self.bookmark_manager.save_all_bookmarks()
         

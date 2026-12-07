@@ -49,11 +49,6 @@ def test_has_valid_bookmark_path_and_has_bookmarks(linux_paths, chrome_file):
     assert bb.has_bookmarks()
 
 
-@pytest.mark.xfail(
-    reason="EdgeParser parses only the bookmark_bar root, then the Chromium "
-           "wrapper in load_browser_bookmarks discards everything not named "
-           "like a Chrome special folder",
-)
 def test_edge_load_shows_all_bookmarks(linux_paths, edge_file):
     bb = BrowserBookmarks(BrowserType.EDGE, linux_paths)
     assert bb.load_browser_bookmarks()
@@ -160,10 +155,6 @@ def test_safari_edit_save_reload(safari, safari_file):
     ]
 
 
-@pytest.mark.xfail(
-    reason="SafariParser.save rebuilds the plist from title/URL/children only "
-           "and drops every other key (UUIDs, file version, ...)",
-)
 def test_safari_save_preserves_unmodelled_keys(safari, safari_file):
     assert safari.save_bookmarks()
     with open(safari_file, "rb") as f:
@@ -174,11 +165,6 @@ def test_safari_save_preserves_unmodelled_keys(safari, safari_file):
     assert leaf.get("WebBookmarkUUID") == "uuid-apple"
 
 
-@pytest.mark.xfail(
-    reason="ChromeParser.save looks up the special folders with find_child, "
-           "which matches by id, not title; it gets None and raises, so "
-           "Chromium saves always fail",
-)
 def test_chrome_edit_save_reload(chrome, chrome_file):
     bar = find_by_title(chrome.root_folder, "Bookmarks Bar")
     chrome.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
@@ -190,10 +176,6 @@ def test_chrome_edit_save_reload(chrome, chrome_file):
     assert names == ["Example", "Dev", "Added"]
 
 
-@pytest.mark.xfail(
-    reason="Chromium saves fail (see test_chrome_edit_save_reload); the "
-           "writer also does not carry over guid/date_added/checksum",
-)
 def test_chrome_save_preserves_unmodelled_fields(chrome, chrome_file):
     assert chrome.save_bookmarks()
     data = json.loads(chrome_file.read_text(encoding="utf-8"))
@@ -202,10 +184,6 @@ def test_chrome_save_preserves_unmodelled_fields(chrome, chrome_file):
     assert example["date_added"] == "13300000000000001"
 
 
-@pytest.mark.xfail(
-    reason="ChromeParser reads only bookmark_bar/other/synced and its writer "
-           "rebuilds 'roots' from those three, so any other root is dropped",
-)
 def test_chrome_save_keeps_unknown_roots(linux_paths, chrome_file):
     data = chrome_bookmarks_data()
     extra = {"id": "9", "guid": "guid-extra", "name": "Extra", "type": "folder",
@@ -228,9 +206,6 @@ def _app_data_dir() -> Path:
     return Path(os.environ["BOOKMARKMANAGER_APP_DATA_DIR"])
 
 
-@pytest.mark.xfail(
-    reason="Saving overwrites the browser file in place without a backup",
-)
 def test_save_backs_up_original_into_app_data(safari, safari_file, tmp_path):
     original = safari_file.read_bytes()
     apple = find_by_title(safari.root_folder, "Apple")
@@ -245,10 +220,6 @@ def test_save_backs_up_original_into_app_data(safari, safari_file, tmp_path):
     assert tmp_path.resolve() in backup_dir.resolve().parents
 
 
-@pytest.mark.xfail(
-    reason="SafariParser.save opens the file with 'wb' before serializing, so "
-           "a failing write leaves it truncated",
-)
 def test_failed_write_leaves_original_file_intact(safari, safari_file, monkeypatch):
     original = safari_file.read_bytes()
 
@@ -267,10 +238,6 @@ def _write_plist(path, data, fmt=plistlib.FMT_XML):
         plistlib.dump(data, f, fmt=fmt)
 
 
-@pytest.mark.xfail(
-    reason="SafariParser.save always writes XML; Safari's own file is a "
-           "binary plist",
-)
 def test_safari_save_keeps_binary_format(darwin_paths, safari_file):
     _write_plist(safari_file, safari_bookmarks_data(), fmt=plistlib.FMT_BINARY)
     bb = BrowserBookmarks(BrowserType.SAFARI, darwin_paths)
@@ -281,10 +248,6 @@ def test_safari_save_keeps_binary_format(darwin_paths, safari_file):
     assert safari_file.read_bytes().startswith(b"bplist00")
 
 
-@pytest.mark.xfail(
-    reason="SafariParser only reads WebBookmarkTypeList/Leaf nodes, so other "
-           "node types (e.g. WebBookmarkTypeProxy) are dropped on save",
-)
 def test_safari_save_keeps_proxy_nodes(darwin_paths, safari_file):
     data = safari_bookmarks_data()
     proxy = {"WebBookmarkType": "WebBookmarkTypeProxy", "Title": "History",
@@ -299,3 +262,178 @@ def test_safari_save_keeps_proxy_nodes(darwin_paths, safari_file):
     with open(safari_file, "rb") as f:
         saved = plistlib.load(f)
     assert proxy in saved["Children"]
+
+
+# --- Save safety (Firefox refusal, backups, atomic write) ---------------------
+
+def test_can_save_per_browser(linux_paths):
+    assert BrowserBookmarks(BrowserType.CHROME, linux_paths).can_save
+    assert BrowserBookmarks(BrowserType.SAFARI, linux_paths).can_save
+    assert not BrowserBookmarks(BrowserType.FIREFOX, linux_paths).can_save
+
+
+def test_firefox_save_is_refused_before_touching_anything(linux_paths, firefox_file):
+    before = firefox_file.read_bytes()
+    bb = BrowserBookmarks(BrowserType.FIREFOX, linux_paths)
+    assert bb.load_browser_bookmarks()
+    bb.is_modified = True
+
+    assert not bb.save_bookmarks()
+
+    assert firefox_file.read_bytes() == before
+    assert sorted(p.name for p in firefox_file.parent.iterdir()) == ["places.sqlite"]
+    assert not (_app_data_dir() / "backups").exists()
+
+
+def test_backup_happens_once_per_session(safari, safari_file):
+    original = safari_file.read_bytes()
+    assert safari.save_bookmarks()
+    assert safari.save_bookmarks()
+
+    backups = list((_app_data_dir() / "backups" / "Safari").iterdir())
+    assert [b.read_bytes() for b in backups] == [original]
+
+
+def test_old_backups_are_pruned(safari):
+    from models.browser_bookmarks import MAX_BACKUPS_PER_BROWSER
+    backup_dir = _app_data_dir() / "backups" / "Safari"
+    backup_dir.mkdir(parents=True)
+    old = [backup_dir / f"20000101-0000{i:02d}_Bookmarks.plist"
+           for i in range(MAX_BACKUPS_PER_BROWSER + 2)]
+    for path in old:
+        path.write_bytes(b"old")
+
+    assert safari.save_bookmarks()
+
+    remaining = sorted(p.name for p in backup_dir.iterdir())
+    assert len(remaining) == MAX_BACKUPS_PER_BROWSER
+    assert old[0].name not in remaining
+    assert not remaining[-1].startswith("2000")  # the new backup is kept
+
+
+def test_successful_save_leaves_no_temp_file(safari, safari_file):
+    assert safari.save_bookmarks()
+    assert sorted(p.name for p in safari_file.parent.iterdir()) == ["Bookmarks.plist"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_save_keeps_file_permissions(safari, safari_file):
+    safari_file.chmod(0o600)
+
+    assert safari.save_bookmarks()
+
+    assert safari_file.stat().st_mode & 0o777 == 0o600
+
+
+# --- Round trips (Chromium and Safari writers) --------------------------------
+
+def test_chrome_save_drops_stale_checksum(chrome, chrome_file):
+    assert "checksum" in json.loads(chrome_file.read_text(encoding="utf-8"))
+
+    assert chrome.save_bookmarks()
+
+    assert "checksum" not in json.loads(chrome_file.read_text(encoding="utf-8"))
+
+
+def test_chrome_new_items_get_fresh_ids_and_guids(chrome, chrome_file):
+    bar = find_by_title(chrome.root_folder, "Bookmarks Bar")
+    chrome.add_folder("New Folder", parent_id=bar.id)
+    chrome.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
+
+    assert chrome.save_bookmarks()
+
+    data = json.loads(chrome_file.read_text(encoding="utf-8"))
+    nodes = list(walk_chrome(data["roots"]))
+    ids = [n["id"] for n in nodes]
+    assert len(ids) == len(set(ids))
+    added = {n["name"]: n for n in nodes}
+    assert added["New Folder"]["type"] == "folder"
+    assert added["Added"]["type"] == "url"
+    assert added["Added"]["guid"] != added["New Folder"]["guid"]
+
+
+def test_chrome_root_names_and_unloaded_fields_survive(chrome, chrome_file):
+    before = json.loads(chrome_file.read_text(encoding="utf-8"))
+
+    assert chrome.save_bookmarks()
+
+    after = json.loads(chrome_file.read_text(encoding="utf-8"))
+    for key in ("bookmark_bar", "other", "synced"):
+        assert {k: v for k, v in after["roots"][key].items() if k != "children"} == \
+               {k: v for k, v in before["roots"][key].items() if k != "children"}
+    assert after["version"] == before["version"]
+
+
+def test_chrome_bookmark_at_top_level_goes_to_other(chrome, chrome_file):
+    chrome.add_bookmark("Loose", "https://loose.example/")
+
+    assert chrome.save_bookmarks()
+
+    data = json.loads(chrome_file.read_text(encoding="utf-8"))
+    assert [c["name"] for c in data["roots"]["other"]["children"]][-1] == "Loose"
+
+
+def test_chrome_save_twice_is_stable(chrome, chrome_file):
+    bar = find_by_title(chrome.root_folder, "Bookmarks Bar")
+    chrome.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
+    assert chrome.save_bookmarks()
+    first = chrome_file.read_text(encoding="utf-8")
+
+    chrome.is_modified = True
+    assert chrome.save_bookmarks()
+
+    assert chrome_file.read_text(encoding="utf-8") == first
+
+
+def test_edge_edit_save_reload(linux_paths, edge_file):
+    bb = BrowserBookmarks(BrowserType.EDGE, linux_paths)
+    assert bb.load_browser_bookmarks()
+    example = find_by_title(bb.root_folder, "Example")
+    bb.edit_bookmark(example, "Example Renamed", example.url)
+
+    assert bb.save_bookmarks()
+    assert bb.refresh_bookmarks()
+
+    assert find_by_title(bb.root_folder, "Example Renamed") is not None
+    assert find_by_title(bb.root_folder, "Python Docs") is not None
+
+
+def test_safari_proxy_node_keeps_its_position_after_edits(darwin_paths, safari_file):
+    data = safari_bookmarks_data()
+    proxy = {"WebBookmarkType": "WebBookmarkTypeProxy", "Title": "History",
+             "WebBookmarkIdentifier": "History", "WebBookmarkUUID": "uuid-history"}
+    data["Children"].insert(1, proxy)  # between BookmarksBar and BookmarksMenu
+    _write_plist(safari_file, data)
+    bb = BrowserBookmarks(BrowserType.SAFARI, darwin_paths)
+    assert bb.load_browser_bookmarks()
+    bar = find_by_title(bb.root_folder, "BookmarksBar")
+    bb.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
+
+    assert bb.save_bookmarks()
+
+    with open(safari_file, "rb") as f:
+        saved = plistlib.load(f)
+    assert [c.get("Title") for c in saved["Children"]] == ["BookmarksBar", "History", "BookmarksMenu"]
+
+
+def test_safari_new_items_get_uuids(safari, safari_file):
+    bar = find_by_title(safari.root_folder, "BookmarksBar")
+    safari.add_folder("New Folder", parent_id=bar.id)
+    safari.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
+
+    assert safari.save_bookmarks()
+
+    with open(safari_file, "rb") as f:
+        bar_node = plistlib.load(f)["Children"][0]
+    new = bar_node["Children"][1:]
+    assert [n["WebBookmarkType"] for n in new] == ["WebBookmarkTypeList", "WebBookmarkTypeLeaf"]
+    uuids = [n["WebBookmarkUUID"] for n in new]
+    assert all(uuids) and len(set(uuids)) == 2
+
+
+def walk_chrome(roots):
+    stack = list(roots.values())
+    while stack:
+        node = stack.pop()
+        yield node
+        stack.extend(node.get("children", []))

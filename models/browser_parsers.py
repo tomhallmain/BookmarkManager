@@ -2,13 +2,22 @@ import json
 import plistlib
 import sqlite3
 import glob
+import shutil
+import tempfile
+import time
+import uuid
 from pathlib import Path
 from typing import Dict, Any, Union, List
 from .bookmark import Bookmark, BookmarkFolder, BookmarkType
 from datetime import datetime
 
+from utils.translations import _
+
 class BrowserParser:
     """Base class for browser-specific bookmark parsers"""
+    # False for formats the app can read but must not write back.
+    can_save = True
+
     def __init__(self):
         self.root_folder = None
 
@@ -21,288 +30,319 @@ class BrowserParser:
         raise NotImplementedError
 
 class SafariParser(BrowserParser):
-    """Parser for Safari bookmarks (plist format)"""
+    """Parser for Safari bookmarks (plist format).
+
+    Each parsed item keeps its plist dict in `source`; `save` updates those
+    dicts and keeps the file's format (Safari's own is binary). Node types
+    other than List/Leaf (e.g. WebBookmarkTypeProxy) are not shown but are
+    written back where they were.
+    """
+    LIST = 'WebBookmarkTypeList'
+    LEAF = 'WebBookmarkTypeLeaf'
+
+    def __init__(self):
+        super().__init__()
+        self._format = plistlib.FMT_XML
+
     def parse(self, file_path: Union[str, Path]) -> BookmarkFolder:
-        with open(file_path, 'rb') as f:
-            plist_data = plistlib.load(f)
-        
-        self.root_folder = self._parse_folder(plist_data)
+        data = Path(file_path).read_bytes()
+        self._format = plistlib.FMT_BINARY if data.startswith(b'bplist00') else plistlib.FMT_XML
+        self.root_folder = self._parse_folder(plistlib.loads(data))
         return self.root_folder
 
     def _parse_folder(self, data: Dict[str, Any]) -> BookmarkFolder:
-        folder = BookmarkFolder(title=data.get('Title', 'Untitled'))
-        
-        if 'Children' in data:
-            for child in data['Children']:
-                if child.get('WebBookmarkType') == 'WebBookmarkTypeList':
-                    folder.add_child(self._parse_folder(child))
-                elif child.get('WebBookmarkType') == 'WebBookmarkTypeLeaf':
-                    uri_dict = child.get('URIDictionary', {})
-                    bookmark = Bookmark(
-                        title=uri_dict.get('title', 'Untitled'),
-                        url=child.get('URLString', ''),
-                        description=child.get('ReadingList', {}).get('PreviewText')
-                    )
-                    folder.add_child(bookmark)
-        
+        folder = BookmarkFolder(title=data.get('Title', 'Untitled'), source=data)
+
+        for child in data.get('Children', []):
+            if child.get('WebBookmarkType') == self.LIST:
+                folder.add_child(self._parse_folder(child))
+            elif child.get('WebBookmarkType') == self.LEAF:
+                uri_dict = child.get('URIDictionary', {})
+                folder.add_child(Bookmark(
+                    title=uri_dict.get('title', 'Untitled'),
+                    url=child.get('URLString', ''),
+                    description=child.get('ReadingList', {}).get('PreviewText'),
+                    source=child,
+                ))
+
         return folder
 
     def save(self, file_path: Union[str, Path]) -> None:
         if not self.root_folder:
             raise ValueError("No bookmarks to save")
-        
-        plist_data = self._convert_to_plist(self.root_folder)
-        with open(file_path, 'wb') as f:
-            plistlib.dump(plist_data, f)
 
-    def _convert_to_plist(self, folder: BookmarkFolder) -> Dict[str, Any]:
-        plist_data = {
-            'WebBookmarkType': 'WebBookmarkTypeList',
-            'Title': folder.title,
-            'Children': []
+        data = plistlib.dumps(self._folder_to_plist(self.root_folder), fmt=self._format)
+        with open(file_path, 'wb') as f:
+            f.write(data)
+
+    def _folder_to_plist(self, folder: BookmarkFolder) -> Dict[str, Any]:
+        node = dict(folder.source) if folder.source else {
+            'WebBookmarkType': self.LIST,
+            'WebBookmarkUUID': str(uuid.uuid4()).upper(),
         }
-        
+        # A missing Title parses as 'Untitled'; don't add the key unless renamed.
+        if node.get('Title', 'Untitled') != folder.title:
+            node['Title'] = folder.title
+
+        children = []
         for child in folder.children:
             if isinstance(child, BookmarkFolder):
-                plist_data['Children'].append(self._convert_to_plist(child))
+                children.append(self._folder_to_plist(child))
             else:
-                bookmark_data = {
-                    'WebBookmarkType': 'WebBookmarkTypeLeaf',
-                    'URIDictionary': {'title': child.title},
-                    'URLString': child.url
-                }
-                if child.description:
-                    bookmark_data['ReadingList'] = {'PreviewText': child.description}
-                plist_data['Children'].append(bookmark_data)
-        
-        return plist_data
+                children.append(self._bookmark_to_plist(child))
+        node['Children'] = _keep_unknown_nodes(
+            children, folder.source.get('Children', []) if folder.source else [],
+            lambda n: n.get('WebBookmarkType') in (self.LIST, self.LEAF))
+        folder.source = node
+        return node
+
+    def _bookmark_to_plist(self, bookmark: Bookmark) -> Dict[str, Any]:
+        node = dict(bookmark.source) if bookmark.source else {
+            'WebBookmarkType': self.LEAF,
+            'WebBookmarkUUID': str(uuid.uuid4()).upper(),
+        }
+        node['URLString'] = bookmark.url
+        node['URIDictionary'] = {**node.get('URIDictionary', {}), 'title': bookmark.title}
+
+        reading_list = dict(node.get('ReadingList', {}))
+        if bookmark.description:
+            reading_list['PreviewText'] = bookmark.description
+        else:
+            reading_list.pop('PreviewText', None)
+        if reading_list:
+            node['ReadingList'] = reading_list
+        else:
+            node.pop('ReadingList', None)
+
+        bookmark.source = node
+        return node
+
+
+def _keep_unknown_nodes(children: List[Dict], original: List[Dict], is_known) -> List[Dict]:
+    """Merge nodes the app does not model back into `children`.
+
+    Each unknown node in `original` goes back after the same number of known
+    nodes that preceded it there (clamped to the end), so its position
+    survives edits to the known ones.
+    """
+    after = {}
+    known_seen = 0
+    for node in original:
+        if is_known(node):
+            known_seen += 1
+        else:
+            after.setdefault(known_seen, []).append(node)
+
+    merged = []
+    for i, child in enumerate(children):
+        merged.extend(after.pop(i, []))
+        merged.append(child)
+    for i in sorted(after):
+        merged.extend(after[i])
+    return merged
+
 
 class ChromeParser(BrowserParser):
-    """Parser for Chrome/Edge bookmarks (JSON format)"""
+    """Parser for Chromium-family bookmarks (Chrome, Edge, Brave, ...; JSON).
+
+    The tree's root holds one folder per known root of the file
+    (`ROOT_TITLES`), each remembered by its key rather than its display
+    title. Each item keeps its JSON dict in `source`; `save` starts from the
+    parsed document, so unknown roots, top-level keys and per-node fields
+    (guid, date_added, meta_info, ...) survive. The stored checksum is
+    dropped, since it no longer matches the edited content.
+    """
+    ROOT_TITLES = {
+        'bookmark_bar': "Bookmarks Bar",
+        'other': "Other Bookmarks",
+        'synced': "Mobile Bookmarks",
+    }
+
+    def __init__(self):
+        super().__init__()
+        self._document: Dict[str, Any] = {}
+        self._root_folders: Dict[str, BookmarkFolder] = {}
+        self._next_id = 1
+
     def parse(self, file_path: Union[str, Path]) -> BookmarkFolder:
         with open(file_path, 'r', encoding='utf-8') as f:
-            json_data = json.load(f)
-        
-        # Create a root folder to hold all special folders
+            self._document = json.load(f)
+
         self.root_folder = BookmarkFolder(title="Bookmarks")
-        
-        # Parse each special folder
-        for folder_key, folder_data in json_data['roots'].items():
-            if folder_key == 'bookmark_bar':
-                folder = self._parse_folder(folder_data)
-                folder.title = "Bookmarks Bar"
+        self._root_folders = {}
+        for key, root in self._document['roots'].items():
+            if key in self.ROOT_TITLES:
+                folder = self._parse_folder(root)
+                folder.title = self.ROOT_TITLES[key]
+                self._root_folders[key] = folder
                 self.root_folder.add_child(folder)
-            elif folder_key == 'other':
-                folder = self._parse_folder(folder_data)
-                folder.title = "Other Bookmarks"
-                self.root_folder.add_child(folder)
-            elif folder_key == 'synced':
-                folder = self._parse_folder(folder_data)
-                folder.title = "Mobile Bookmarks"
-                self.root_folder.add_child(folder)
-        
+
+        self._next_id = max(_chrome_ids(self._document['roots']), default=0) + 1
         return self.root_folder
 
     def _parse_folder(self, data: Dict[str, Any]) -> BookmarkFolder:
-        folder = BookmarkFolder(title=data.get('name', 'Untitled'))
-        
-        if 'children' in data:
-            for child in data['children']:
-                if child.get('type') == 'folder':
-                    folder.add_child(self._parse_folder(child))
-                else:
-                    bookmark = Bookmark(
-                        title=child.get('name', 'Untitled'),
-                        url=child.get('url', '')
-                    )
-                    folder.add_child(bookmark)
-        
+        folder = BookmarkFolder(title=data.get('name', 'Untitled'), source=data)
+
+        for child in data.get('children', []):
+            if child.get('type') == 'folder':
+                folder.add_child(self._parse_folder(child))
+            else:
+                folder.add_child(Bookmark(
+                    title=child.get('name', 'Untitled'),
+                    url=child.get('url', ''),
+                    source=child,
+                ))
+
         return folder
 
     def save(self, file_path: Union[str, Path]) -> None:
         if not self.root_folder:
             raise ValueError("No bookmarks to save")
-        
-        # Convert the root folder structure back to Chrome's format
-        json_data = {
-            'roots': {
-                'bookmark_bar': self._convert_to_json(self.root_folder.find_child("Bookmarks Bar")),
-                'other': self._convert_to_json(self.root_folder.find_child("Other Bookmarks")),
-                'synced': self._convert_to_json(self.root_folder.find_child("Mobile Bookmarks"))
-            }
-        }
-        
+
+        document = {k: v for k, v in self._document.items() if k != 'checksum'}
+        roots = dict(self._document['roots'])
+
+        # Items placed directly under the tree's root have no root of their
+        # own in this format; they go to "other", as Chromium does for
+        # bookmarks without a folder.
+        # Identity, not ==: dataclass equality compares field by field.
+        root_ids = {id(f) for f in self._root_folders.values()}
+        shown_ids = {id(c) for c in self.root_folder.children}
+        loose = [c for c in self.root_folder.children if id(c) not in root_ids]
+
+        for key, folder in self._root_folders.items():
+            if id(folder) not in shown_ids:
+                # Root folder removed from the tree: keep the file's root
+                # unchanged rather than emptying it.
+                continue
+            node = dict(roots[key])
+            items = folder.children + (loose if key == 'other' else [])
+            node['children'] = [self._to_json(child) for child in items]
+            roots[key] = node
+
+        document['roots'] = roots
         with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, indent=2)
+            json.dump(document, f, indent=3, ensure_ascii=False)
+        self._document = document
 
-    def _convert_to_json(self, folder: BookmarkFolder) -> Dict[str, Any]:
-        json_data = {
-            'name': folder.title,
-            'type': 'folder',
-            'children': []
+    def _to_json(self, item: Union[Bookmark, BookmarkFolder]) -> Dict[str, Any]:
+        node = dict(item.source) if item.source else self._new_node()
+        node['name'] = item.title
+        if isinstance(item, BookmarkFolder):
+            node['type'] = 'folder'
+            node['children'] = [self._to_json(child) for child in item.children]
+        else:
+            node['type'] = 'url'
+            node['url'] = item.url
+        item.source = node
+        return node
+
+    def _new_node(self) -> Dict[str, Any]:
+        node = {
+            'id': str(self._next_id),
+            'guid': str(uuid.uuid4()),
+            'date_added': _chrome_timestamp(),
         }
-        
-        for child in folder.children:
-            if isinstance(child, BookmarkFolder):
-                json_data['children'].append(self._convert_to_json(child))
-            else:
-                bookmark_data = {
-                    'name': child.title,
-                    'type': 'url',
-                    'url': child.url
-                }
-                json_data['children'].append(bookmark_data)
-        
-        return json_data
+        self._next_id += 1
+        return node
 
-class EdgeParser(ChromeParser):
-    """Parser for Microsoft Edge bookmarks (JSON format)"""
+
+def _chrome_ids(roots: Dict[str, Any]):
+    """Every numeric `id` in the given roots, recursively."""
+    stack = list(roots.values())
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if str(node.get('id', '')).isdigit():
+                yield int(node['id'])
+            stack.extend(node.get('children', []))
+
+
+def _firefox_time(value) -> datetime:
+    """Firefox stores times as microseconds since 1970; the column can be NULL."""
+    return datetime.fromtimestamp(value / 1_000_000) if value else datetime.now()
+
+
+def _chrome_timestamp() -> str:
+    """Now, as Chromium stores times: microseconds since 1601-01-01 UTC."""
+    epoch_offset = 11644473600  # seconds from 1601-01-01 to 1970-01-01
+    return str(int((time.time() + epoch_offset) * 1_000_000))
+
+
+class FirefoxParser(BrowserParser):
+    """Parser for Firefox bookmarks (`places.sqlite`), read-only.
+
+    The children of the places root (menu, toolbar, unfiled, mobile) form the
+    top level. The `tags` root is skipped: its subfolders are tag names, not
+    bookmark folders. Separators are skipped.
+    """
+    can_save = False
+
+    BOOKMARK, FOLDER, SEPARATOR = 1, 2, 3
+    TAGS_GUID = 'tags________'
+    ROOT_TITLES = {
+        'menu________': "Bookmarks Menu",
+        'toolbar_____': "Bookmarks Toolbar",
+        'unfiled_____': "Other Bookmarks",
+        'mobile______': "Mobile Bookmarks",
+    }
+
     def parse(self, file_path: Union[str, Path]) -> BookmarkFolder:
-        with open(file_path, 'r', encoding='utf-8') as f:
-            json_data = json.load(f)
-        
-        # Edge's bookmark structure is similar to Chrome's but might have additional metadata
-        self.root_folder = self._parse_folder(json_data['roots']['bookmark_bar'])
+        db_path = Path(file_path)
+
+        # Read a copy: Firefox may hold the database locked while it runs.
+        # Recent writes can still sit in places.sqlite-wal, so that is copied
+        # too; SQLite applies it when the copy is opened.
+        with tempfile.TemporaryDirectory(prefix="bookmarkmanager_places_") as tmp:
+            copy = Path(tmp) / db_path.name
+            shutil.copy2(db_path, copy)
+            wal = db_path.with_name(db_path.name + '-wal')
+            if wal.exists():
+                shutil.copy2(wal, copy.with_name(copy.name + '-wal'))
+
+            conn = sqlite3.connect(str(copy))
+            try:
+                rows = conn.execute("""
+                    SELECT b.id, b.parent, b.type, b.title, b.guid,
+                           p.url, b.lastModified
+                    FROM moz_bookmarks b
+                    LEFT JOIN moz_places p ON b.fk = p.id
+                    ORDER BY b.parent, b.position
+                """).fetchall()
+            finally:
+                conn.close()
+
+        self.root_folder = BookmarkFolder(title="Firefox Bookmarks")
+        places_root = next((r[0] for r in rows if r[1] == 0), None)
+
+        # Create every item first and attach them afterwards: a folder's id
+        # says nothing about where its parent sorts.
+        items = {}
+        for item_id, parent_id, item_type, title, guid, url, last_modified in rows:
+            if item_id == places_root or guid == self.TAGS_GUID:
+                continue
+            modified = _firefox_time(last_modified)
+            if item_type == self.FOLDER:
+                if parent_id == places_root:
+                    title = self.ROOT_TITLES.get(guid, title)
+                items[item_id] = BookmarkFolder(title=title or "Untitled", modified_at=modified)
+            elif item_type == self.BOOKMARK:
+                items[item_id] = Bookmark(title=title or url or "Untitled", url=url or "",
+                                          modified_at=modified)
+
+        for item_id, parent_id, *_rest in rows:
+            if item_id not in items:
+                continue
+            if parent_id == places_root:
+                self.root_folder.add_child(items[item_id])
+            elif isinstance(items.get(parent_id), BookmarkFolder):
+                items[parent_id].add_child(items[item_id])
+            # Otherwise the parent was skipped (tags) or is missing.
+
         return self.root_folder
 
     def save(self, file_path: Union[str, Path]) -> None:
-        if not self.root_folder:
-            raise ValueError("No bookmarks to save")
-        
-        json_data = {
-            'roots': {
-                'bookmark_bar': self._convert_to_json(self.root_folder)
-            }
-        }
-        
-        with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(json_data, f, indent=2)
-
-class FirefoxParser(BrowserParser):
-    """Parser for Firefox bookmarks (SQLite database format)"""
-
-    def parse(self, file_path: Union[str, Path]) -> BookmarkFolder:
-        """Parse bookmarks from Firefox's SQLite database"""
-        db_path = Path(file_path)
-        
-        # Create a temporary copy of the database to avoid locking issues
-        temp_db = db_path.with_suffix('.sqlite.tmp')
-        with open(db_path, 'rb') as src, open(temp_db, 'wb') as dst:
-            dst.write(src.read())
-        
-        try:
-            conn = sqlite3.connect(temp_db)
-            cursor = conn.cursor()
-            
-            # Create root folder
-            self.root_folder = BookmarkFolder(title="Firefox Bookmarks")
-            
-            # Get all bookmarks and folders
-            cursor.execute("""
-                SELECT b.id, b.parent, b.title, b.type, b.position,
-                       p.url, b.lastModified
-                FROM moz_bookmarks b
-                LEFT JOIN moz_places p ON b.fk = p.id
-                ORDER BY b.parent, b.position
-            """)
-            
-            # Create a dictionary to store all items
-            items = {}
-            
-            for row in cursor.fetchall():
-                item_id, parent_id, title, item_type, position, url, last_modified = row
-                
-                if item_type == 1:  # Folder
-                    folder = BookmarkFolder(
-                        title=title or "Untitled",
-                        modified_at=datetime.fromtimestamp(last_modified / 1000000)
-                    )
-                    items[item_id] = folder
-                else:  # Bookmark
-                    bookmark = Bookmark(
-                        title=title or "Untitled",
-                        url=url or "",
-                        modified_at=datetime.fromtimestamp(last_modified / 1000000)
-                    )
-                    items[item_id] = bookmark
-                
-                # Add to parent folder
-                if parent_id == 0:  # Root level
-                    self.root_folder.add_child(items[item_id])
-                elif parent_id in items:
-                    items[parent_id].add_child(items[item_id])
-            
-            return self.root_folder
-            
-        finally:
-            conn.close()
-            temp_db.unlink()  # Clean up temporary file
-
-    def save(self, file_path: Union[str, Path]) -> None:
-        """Save bookmarks back to Firefox's SQLite database"""
-        if not self.root_folder:
-            raise ValueError("No bookmarks to save")
-        
-        db_path = Path(file_path)
-        
-        # Create a temporary copy of the database
-        temp_db = db_path.with_suffix('.sqlite.tmp')
-        with open(db_path, 'rb') as src, open(temp_db, 'wb') as dst:
-            dst.write(src.read())
-        
-        try:
-            conn = sqlite3.connect(temp_db)
-            cursor = conn.cursor()
-            
-            # Start transaction
-            cursor.execute("BEGIN TRANSACTION")
-            
-            # Clear existing bookmarks
-            cursor.execute("DELETE FROM moz_bookmarks WHERE parent > 0")
-            
-            # Helper function to insert items
-            def insert_items(folder: BookmarkFolder, parent_id: int, position: int = 0):
-                for child in folder.children:
-                    if isinstance(child, BookmarkFolder):
-                        cursor.execute("""
-                            INSERT INTO moz_bookmarks (parent, title, type, position, lastModified)
-                            VALUES (?, ?, 1, ?, ?)
-                        """, (parent_id, child.title, position, int(child.modified_at.timestamp() * 1000000)))
-                        new_parent_id = cursor.lastrowid
-                        insert_items(child, new_parent_id)
-                    else:
-                        # Insert URL into moz_places if it doesn't exist
-                        cursor.execute("""
-                            INSERT OR IGNORE INTO moz_places (url)
-                            VALUES (?)
-                        """, (child.url,))
-                        
-                        # Get the place ID
-                        cursor.execute("SELECT id FROM moz_places WHERE url = ?", (child.url,))
-                        place_id = cursor.fetchone()[0]
-                        
-                        # Insert bookmark
-                        cursor.execute("""
-                            INSERT INTO moz_bookmarks (parent, fk, title, type, position, lastModified)
-                            VALUES (?, ?, ?, 2, ?, ?)
-                        """, (parent_id, place_id, child.title, position, 
-                              int(child.modified_at.timestamp() * 1000000)))
-                    
-                    position += 1
-            
-            # Insert root folder if it doesn't exist
-            cursor.execute("""
-                INSERT OR IGNORE INTO moz_bookmarks (id, parent, title, type)
-                VALUES (1, 0, 'Firefox Bookmarks', 1)
-            """)
-            
-            # Insert all bookmarks and folders
-            insert_items(self.root_folder, 1)
-            
-            # Commit transaction
-            conn.commit()
-            
-        finally:
-            conn.close()
-            # Replace original database with updated one
-            temp_db.replace(db_path) 
+        """Refuse: writing places.sqlite safely needs Firefox's own semantics
+        (guids, root folders, the database being open while Firefox runs),
+        which this parser does not implement."""
+        raise NotImplementedError(_("Saving Firefox bookmarks is not supported"))

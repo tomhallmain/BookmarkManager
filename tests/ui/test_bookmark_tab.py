@@ -103,10 +103,11 @@ def test_delete_saves_and_reports_success(safari_tab, safari_file):
 
 
 @pytest.mark.xfail(
-    reason="BookmarkTab ignores save_bookmarks()'s return value; Chromium "
-           "saves always fail, yet the tab reports success",
+    reason="BookmarkTab ignores save_bookmarks()'s return value and reports "
+           "success after a failed save",
 )
-def test_failed_save_is_reported_as_error(chrome_tab):
+def test_failed_save_is_reported_as_error(chrome_tab, monkeypatch):
+    monkeypatch.setattr(BrowserBookmarks, "save_bookmarks", lambda self: False)
     messages = record_status(chrome_tab)
     example = find_by_title(model_root(chrome_tab), "Example")
 
@@ -229,3 +230,41 @@ def test_add_folder_reports_result(safari_tab, monkeypatch):
     own = [msg for msg, is_error in messages
            if not is_error and msg != load_message("Safari")]
     assert own
+
+
+# --- Saving while the browser is running ---------------------------------------
+
+def test_declined_save_keeps_change_in_memory(safari_tab, safari_file, running_processes,
+                                              monkeypatch):
+    running_processes.add("safari")
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **kw: QMessageBox.StandardButton.No)
+    messages = record_status(safari_tab)
+    before = safari_file.read_bytes()
+    apple = find_by_title(model_root(safari_tab), "Apple")
+
+    safari_tab.delete_bookmark(apple.id)
+
+    assert safari_file.read_bytes() == before
+    assert find_by_title(model_root(safari_tab), "Apple") is None
+    assert "Apple" not in {item.text(0) for item in tree_items(safari_tab.tree)}
+    assert safari_tab.bookmark_manager.get_current_browser_instance().is_modified
+    assert messages and messages[-1][1]  # reported as an error
+
+
+def test_declined_edit_is_marked_modified(safari_tab, safari_file, running_processes,
+                                          monkeypatch):
+    running_processes.add("safari")
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **kw: QMessageBox.StandardButton.No)
+
+    def rename(dialog):
+        title_edit = next(e for e in dialog.findChildren(QLineEdit) if e.text() == "Apple")
+        title_edit.setText("Apple Inc")
+
+    accept_dialogs(monkeypatch, before_accept=rename)
+
+    safari_tab.edit_bookmark(find_by_title(model_root(safari_tab), "Apple"))
+
+    assert saved_bar_children(safari_file) == [("Apple", "https://www.apple.com/")]
+    assert safari_tab.bookmark_manager.is_modified

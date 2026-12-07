@@ -76,3 +76,28 @@ def test_close_stops_service_browser(qtbot, host_chrome_file):
     win.close()
 
     assert not browser._is_running
+
+
+def test_close_with_running_browser_declined_keeps_window_open(
+        qtbot, host_chrome_file, running_processes, monkeypatch):
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QMessageBox
+    from tests.fixtures.browser_data import find_by_title
+    win = MainWindow()
+    qtbot.addWidget(win)
+    qtbot.wait(300)
+    instance = win.bookmark_manager.get_browser_instance(BrowserType.CHROME)
+    example = find_by_title(instance.root_folder, "Example")
+    instance.edit_bookmark(example, "Renamed", example.url)
+    before = host_chrome_file.read_bytes()
+    running_processes.update({"chrome", "google chrome"})
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **kw: QMessageBox.StandardButton.No)
+
+    event = QCloseEvent()
+    win.closeEvent(event)
+
+    assert not event.isAccepted()
+    assert host_chrome_file.read_bytes() == before
+    # Let qtbot's teardown close the window without asking again.
+    instance.is_modified = False
