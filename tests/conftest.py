@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -24,6 +25,16 @@ if _project_root not in sys.path:
 
 # Prevent Qt from trying to open a display during headless test runs.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+# The real locations, resolved before the redirect below, for the end-of-run
+# check that the user's real files were left alone.
+from appdirs import user_data_dir as _user_data_dir  # noqa: E402
+
+_real_home = os.path.expanduser("~")
+_real_log_dir = os.path.join(
+    os.environ.get("BOOKMARKMANAGER_APP_DATA_DIR") or _user_data_dir("BookmarkManager"),
+    "logs",
+)
 
 # ---------------------------------------------------------------------------
 # Module-level bootstrap: point env vars at a throwaway dir before first import
@@ -69,8 +80,63 @@ I18N.install_locale("en", verbose=False)
 # Importing a fixture into conftest.py makes it available to every test; this
 # also has to stay below the bootstrap, since it imports project modules.
 from tests.fixtures.browser_data import (  # noqa: E402,F401
-    chrome_file, darwin_paths, edge_file, firefox_file, linux_paths, safari_file,
+    chrome_file, darwin_chrome_file, darwin_paths, edge_file, firefox_file,
+    linux_paths, safari_file,
 )
+from models.path_manager import PathManager  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Real user files: snapshot now, compare at session end
+#
+# Only stat() is used, so the files are never opened. Covers each browser's
+# bookmark file under the real home and the real log dir (which
+# setup_logging() would rotate). A change fails the run; a browser or the app
+# in use during the run can also cause one, so rerun before investigating.
+# ---------------------------------------------------------------------------
+
+def _real_user_files() -> list:
+    pm = PathManager(home=Path(_real_home))
+    paths = []
+    for browser, supported in pm.get_supported_browsers().items():
+        if supported:
+            try:
+                paths.extend(pm.get_bookmark_paths(browser))
+            except Exception:
+                pass  # e.g. no Firefox profile
+    if os.path.isdir(_real_log_dir):
+        paths.extend(Path(_real_log_dir).iterdir())
+    return [str(p) for p in paths]
+
+
+def _snapshot() -> dict:
+    snap = {}
+    for path in _real_user_files():
+        try:
+            st = os.stat(path)
+            snap[path] = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            snap[path] = None
+    return snap
+
+
+_real_files_before = _snapshot()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    after = _snapshot()
+    changed = sorted(p for p in set(_real_files_before) | set(after)
+                     if _real_files_before.get(p) != after.get(p))
+    if not changed:
+        return
+    lines = ["Real user files changed during the test run:"] + [f"  {p}" for p in changed]
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    for line in lines:
+        if reporter is not None:
+            reporter.write_line(line, red=True)
+        else:
+            print(line, file=sys.stderr)
+    session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +155,8 @@ def repoint_singleton_bindings(monkeypatch, attr_name, old_obj, new_obj) -> None
     imported during a test.
 
     The app has no module-level singleton holding user state yet (`logger`
-    holds none); call this from isolated_singletons once one exists.
+    holds none); call this from isolated_singletons once one exists. It also
+    swaps classes, see isolated_network.
     """
     for module in list(sys.modules.values()):
         try:
@@ -110,6 +177,78 @@ def isolated_singletons(tmp_path, monkeypatch):
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("BOOKMARKMANAGER_APP_DATA_DIR", str(tmp_path / "app_data"))
     yield home
+
+
+# ---------------------------------------------------------------------------
+# Network and external programs: never reached from a test
+# ---------------------------------------------------------------------------
+
+class FakeZeroconf:
+    """Stand-in for zeroconf.Zeroconf. The real one joins multicast on the LAN
+    as soon as it is constructed, and NetworkHandler.__init__ registers the app
+    as a service with it."""
+
+    instances: list = []
+
+    def __init__(self, *args, **kwargs):
+        self.registered = []
+        self.listeners = []
+        self.closed = False
+        FakeZeroconf.instances.append(self)
+
+    def register_service(self, info, *args, **kwargs):
+        self.registered.append(info)
+
+    def unregister_service(self, info, *args, **kwargs):
+        if info in self.registered:
+            self.registered.remove(info)
+
+    def add_service_listener(self, type_, listener):
+        self.listeners.append((type_, listener))
+
+    def remove_service_listener(self, listener):
+        self.listeners = [(t, lis) for t, lis in self.listeners if lis is not listener]
+
+    def close(self):
+        self.closed = True
+
+
+def _network_blocked(*args, **kwargs):
+    raise RuntimeError("Network access is disabled in tests")
+
+
+@pytest.fixture(autouse=True)
+def isolated_network(monkeypatch):
+    """Swap Zeroconf for FakeZeroconf in every module that bound it (the
+    zeroconf package included, so later imports get the fake too), and make
+    websockets.serve/connect raise, so no test opens a port or connects out.
+    A test that needs a real socket patches these back explicitly."""
+    FakeZeroconf.instances = []
+    try:
+        import websockets
+        import zeroconf
+    except ImportError:
+        yield FakeZeroconf.instances
+        return
+    repoint_singleton_bindings(monkeypatch, "Zeroconf", zeroconf.Zeroconf, FakeZeroconf)
+    monkeypatch.setattr(websockets, "serve", _network_blocked)
+    monkeypatch.setattr(websockets, "connect", _network_blocked)
+    yield FakeZeroconf.instances
+
+
+@pytest.fixture(autouse=True)
+def opened_urls(monkeypatch):
+    """Record webbrowser.open* calls instead of launching the user's browser."""
+    import webbrowser
+    urls = []
+
+    def _record(url, *args, **kwargs):
+        urls.append(url)
+        return True
+
+    for name in ("open", "open_new", "open_new_tab"):
+        monkeypatch.setattr(webbrowser, name, _record)
+    return urls
 
 
 @pytest.fixture

@@ -34,3 +34,20 @@ def test_parse_builds_folder_tree(firefox_file):
     assert [(type(c), c.title, c.url) for c in toolbar.children] == [
         (Bookmark, "Mozilla", "https://www.mozilla.org/"),
     ]
+
+
+@pytest.mark.xfail(
+    reason="FirefoxParser.save deletes every moz_bookmarks row with parent > 0 "
+           "(Firefox's own roots included) and replaces places.sqlite; it "
+           "should refuse to save until rewritten",
+)
+def test_save_refuses_and_leaves_database_untouched(firefox_file):
+    before = firefox_file.read_bytes()
+    parser = FirefoxParser()
+    parser.root_folder = BookmarkFolder(title="Firefox Bookmarks")
+
+    with pytest.raises(Exception):
+        parser.save(firefox_file)
+
+    assert firefox_file.read_bytes() == before
+    assert sorted(p.name for p in firefox_file.parent.iterdir()) == ["places.sqlite"]

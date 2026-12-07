@@ -162,3 +162,14 @@ def firefox_file(fake_home) -> Path:
     path = fake_home / ".mozilla" / "firefox" / "abcd1234.default-release" / "places.sqlite"
     write_firefox_places(path)
     return path
+
+
+@pytest.fixture
+def darwin_chrome_file(fake_home) -> Path:
+    """Chrome bookmarks at the location `PathManager` expects on macOS, for
+    tests that need Safari and a Chromium browser side by side."""
+    path = (fake_home / "Library" / "Application Support" / "Google" / "Chrome"
+            / "Default" / "Bookmarks")
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(chrome_bookmarks_data()), encoding="utf-8")
+    return path

@@ -42,3 +42,20 @@ def test_edit_marks_manager_modified(manager):
     instance.add_bookmark("New", "https://new.example/", parent_id=bar.id)
 
     assert manager.is_modified
+
+
+@pytest.mark.xfail(
+    reason="BrowserBookmarks.save_bookmarks never resets is_modified, so a "
+           "saved browser still looks unsaved",
+)
+def test_successful_save_clears_modified(darwin_paths, safari_file):
+    manager = BookmarkManager(path_manager=darwin_paths)
+    manager.load_all_browsers()
+    instance = manager.get_browser_instance(BrowserType.SAFARI)
+    apple = find_by_title(instance.root_folder, "Apple")
+    instance.edit_bookmark(apple, "Apple Inc", apple.url)
+
+    assert manager.save_all_bookmarks()[BrowserType.SAFARI]
+
+    assert not instance.is_modified
+    assert not manager.is_modified

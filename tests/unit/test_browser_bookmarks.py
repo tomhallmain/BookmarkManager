@@ -1,9 +1,13 @@
 import json
+import os
 import plistlib
+from pathlib import Path
 
 import pytest
 
-from tests.fixtures.browser_data import find_by_title, walk
+from tests.fixtures.browser_data import (
+    chrome_bookmarks_data, find_by_title, safari_bookmarks_data, walk,
+)
 from models.bookmark import BookmarkFolder, BrowserType
 from models.browser_bookmarks import BrowserBookmarks
 from utils.utils import normalize_url
@@ -196,3 +200,102 @@ def test_chrome_save_preserves_unmodelled_fields(chrome, chrome_file):
     example = data["roots"]["bookmark_bar"]["children"][0]
     assert example["guid"] == "guid-example"
     assert example["date_added"] == "13300000000000001"
+
+
+@pytest.mark.xfail(
+    reason="ChromeParser reads only bookmark_bar/other/synced and its writer "
+           "rebuilds 'roots' from those three, so any other root is dropped",
+)
+def test_chrome_save_keeps_unknown_roots(linux_paths, chrome_file):
+    data = chrome_bookmarks_data()
+    extra = {"id": "9", "guid": "guid-extra", "name": "Extra", "type": "folder",
+             "children": [{"id": "10", "name": "Kept", "type": "url",
+                           "url": "https://kept.example/"}]}
+    data["roots"]["extra_root"] = extra
+    chrome_file.write_text(json.dumps(data), encoding="utf-8")
+    bb = BrowserBookmarks(BrowserType.CHROME, linux_paths)
+    assert bb.load_browser_bookmarks()
+    bar = find_by_title(bb.root_folder, "Bookmarks Bar")
+    bb.add_bookmark("Added", "https://added.example/", parent_id=bar.id)
+
+    assert bb.save_bookmarks()
+
+    saved = json.loads(chrome_file.read_text(encoding="utf-8"))
+    assert saved["roots"]["extra_root"] == extra
+
+
+def _app_data_dir() -> Path:
+    return Path(os.environ["BOOKMARKMANAGER_APP_DATA_DIR"])
+
+
+@pytest.mark.xfail(
+    reason="Saving overwrites the browser file in place without a backup",
+)
+def test_save_backs_up_original_into_app_data(safari, safari_file, tmp_path):
+    original = safari_file.read_bytes()
+    apple = find_by_title(safari.root_folder, "Apple")
+    safari.edit_bookmark(apple, "Apple Inc", apple.url)
+
+    assert safari.save_bookmarks()
+
+    backup_dir = _app_data_dir() / "backups" / "Safari"
+    backups = list(backup_dir.iterdir()) if backup_dir.is_dir() else []
+    assert [b.read_bytes() for b in backups] == [original]
+    # The backup must land in this test's app data dir, never the real one.
+    assert tmp_path.resolve() in backup_dir.resolve().parents
+
+
+@pytest.mark.xfail(
+    reason="SafariParser.save opens the file with 'wb' before serializing, so "
+           "a failing write leaves it truncated",
+)
+def test_failed_write_leaves_original_file_intact(safari, safari_file, monkeypatch):
+    original = safari_file.read_bytes()
+
+    def boom(*args, **kwargs):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(plistlib, "dump", boom)
+    monkeypatch.setattr(plistlib, "dumps", boom)
+
+    assert not safari.save_bookmarks()
+    assert safari_file.read_bytes() == original
+
+
+def _write_plist(path, data, fmt=plistlib.FMT_XML):
+    with open(path, "wb") as f:
+        plistlib.dump(data, f, fmt=fmt)
+
+
+@pytest.mark.xfail(
+    reason="SafariParser.save always writes XML; Safari's own file is a "
+           "binary plist",
+)
+def test_safari_save_keeps_binary_format(darwin_paths, safari_file):
+    _write_plist(safari_file, safari_bookmarks_data(), fmt=plistlib.FMT_BINARY)
+    bb = BrowserBookmarks(BrowserType.SAFARI, darwin_paths)
+    assert bb.load_browser_bookmarks()
+
+    assert bb.save_bookmarks()
+
+    assert safari_file.read_bytes().startswith(b"bplist00")
+
+
+@pytest.mark.xfail(
+    reason="SafariParser only reads WebBookmarkTypeList/Leaf nodes, so other "
+           "node types (e.g. WebBookmarkTypeProxy) are dropped on save",
+)
+def test_safari_save_keeps_proxy_nodes(darwin_paths, safari_file):
+    data = safari_bookmarks_data()
+    proxy = {"WebBookmarkType": "WebBookmarkTypeProxy", "Title": "History",
+             "WebBookmarkIdentifier": "History", "WebBookmarkUUID": "uuid-history"}
+    data["Children"].insert(0, proxy)
+    _write_plist(safari_file, data)
+    bb = BrowserBookmarks(BrowserType.SAFARI, darwin_paths)
+    assert bb.load_browser_bookmarks()
+
+    assert bb.save_bookmarks()
+
+    with open(safari_file, "rb") as f:
+        saved = plistlib.load(f)
+    assert proxy in saved["Children"]

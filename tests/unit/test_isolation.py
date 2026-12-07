@@ -50,3 +50,45 @@ def test_injected_home_is_used(fake_home):
     assert pm.get_bookmark_paths(BrowserType.CHROME) == [
         fake_home / ".config" / "google-chrome" / "Default" / "Bookmarks"
     ]
+
+
+def test_real_file_guard_watches_real_paths_only():
+    from tests.conftest import _real_user_files
+    for path in _real_user_files():
+        assert not _inside(path, _bootstrap_tmp)
+
+
+def test_zeroconf_is_replaced_everywhere():
+    import zeroconf
+    from models.network import network_handler, service_browser
+    from tests.conftest import FakeZeroconf
+
+    assert zeroconf.Zeroconf is FakeZeroconf
+    assert network_handler.Zeroconf is FakeZeroconf
+    assert service_browser.Zeroconf is FakeZeroconf
+
+
+def test_network_handler_registers_only_with_fake(isolated_network):
+    from models.network.network_handler import NetworkHandler
+
+    handler = NetworkHandler()
+
+    assert handler.zeroconf in isolated_network
+    assert handler.zeroconf.registered == [handler.service_info]
+
+
+def test_websocket_server_and_client_are_blocked():
+    import pytest
+    import websockets
+
+    with pytest.raises(RuntimeError):
+        websockets.serve(None, "127.0.0.1", 0)
+    with pytest.raises(RuntimeError):
+        websockets.connect("ws://127.0.0.1:1")
+
+
+def test_webbrowser_open_is_recorded(opened_urls):
+    import webbrowser
+
+    webbrowser.open("https://example.com/")
+    assert opened_urls == ["https://example.com/"]
