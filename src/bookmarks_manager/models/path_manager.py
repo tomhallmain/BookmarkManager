@@ -3,6 +3,7 @@ import platform
 from typing import Dict, Optional, List
 
 from .bookmark import BrowserType
+from lib.translations import _
 
 class PathManager:
     """Manages platform-specific paths for browser bookmarks"""
@@ -78,11 +79,11 @@ class PathManager:
     def get_bookmark_paths(self, browser: BrowserType) -> List[Path]:
         """Get the full paths to all bookmark files for the specified browser"""
         if browser not in self._bookmark_files:
-            raise ValueError(f"Unsupported browser: {browser}")
+            raise ValueError(_("Unsupported browser: {0}").format(browser))
         
         base_path = self._base_paths.get(self._system, {}).get(browser)
         if base_path is None:
-            raise ValueError(f"Browser {browser} is not supported on {self._system}")
+            raise ValueError(_("Browser {0} is not supported on {1}").format(browser, self._system))
         
         paths = []
         
@@ -90,7 +91,7 @@ class PathManager:
             # Firefox requires special handling for profile paths
             profiles = list(base_path.glob(self._profile_names[browser]))
             if not profiles:
-                raise FileNotFoundError(f"No Firefox profile found in {base_path}")
+                raise FileNotFoundError(_("No Firefox profile found in {0}").format(base_path))
             paths.append(profiles[0] / self._bookmark_files[browser])
         elif browser == BrowserType.SAFARI:
             # Safari bookmarks are directly in the Safari folder

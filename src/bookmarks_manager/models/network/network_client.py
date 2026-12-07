@@ -18,17 +18,13 @@ from lib.translations import _
 class NetworkClient:
     """Client side of a connection to another instance's NetworkHandler.
 
-    All coroutines must run on one event loop (NetworkTab uses a LoopThread).
-    Once connected, a receive loop reads every message from the peer and
-    hands bookmark messages to `on_bookmarks_received(bookmarks, call_type)`.
-    If the connection drops and reconnecting fails, `on_connection_lost()`
-    is called; an error message from the peer (e.g. a refused request) goes
-    to `on_peer_error(message)`. All callbacks run on the client's loop
-    thread.
-
-    Wire format: each message is JSON `{"data": <NaCl Box ciphertext,
-    base64>, "signature": <HMAC-SHA256 hex>}`; the plaintext is a JSON
-    object with at least `type`, `data` and `session_token`.
+    All coroutines run on one event loop (NetworkTab uses a LoopThread),
+    which also runs the callbacks: `on_bookmarks_received(bookmarks,
+    call_type)` per bookmark message, `on_peer_error(message)` for an error
+    from the peer (e.g. a refused request), `on_connection_lost()` once
+    reconnecting has failed. Wire format: JSON `{"data": <NaCl Box
+    ciphertext, base64>, "signature": <HMAC-SHA256 hex>}`; the plaintext is
+    a JSON object with at least `type`, `data` and `session_token`.
     """
 
     def __init__(self,

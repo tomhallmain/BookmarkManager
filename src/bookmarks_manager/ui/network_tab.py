@@ -437,8 +437,10 @@ class NetworkTab(QWidget):
 
     def handle_peer_error(self, message: str):
         """The peer answered with an error, e.g. its user refused a request.
-        The message is protocol text from the peer, shown as is."""
-        self.network_status.emit(_("The other instance reported: {0}").format(message), True)
+        The message is untranslated protocol text from the peer; known ones
+        are shown in the local language, others as received."""
+        self.network_status.emit(
+            _("The other instance reported: {0}").format(_peer_error_text(message)), True)
 
     def handle_service_discovered(self, event: ServiceDiscoveredEvent):
         """Handle a discovered service event"""
@@ -481,6 +483,16 @@ class NetworkTab(QWidget):
             except Exception as e:
                 logger.error(_("Error during network cleanup: {0}").format(e), browser="NetworkTab")
             thread.stop()
+
+
+def _peer_error_text(message: str) -> str:
+    """The local wording of an error message from NetworkHandler."""
+    known = {
+        "Bookmark request refused": _("The bookmark request was refused"),
+        "Invalid bookmarks message": _("The bookmarks sent were not in a valid format"),
+        "Unknown message type": _("The other instance did not understand the request"),
+    }
+    return known.get(message, message)
 
 
 def _future_error(future: concurrent.futures.Future) -> Optional[BaseException]:

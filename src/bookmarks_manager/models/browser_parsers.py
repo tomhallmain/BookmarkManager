@@ -71,7 +71,7 @@ class SafariParser(BrowserParser):
 
     def save(self, file_path: Union[str, Path]) -> None:
         if not self.root_folder:
-            raise ValueError("No bookmarks to save")
+            raise ValueError(_("No bookmarks to save"))
 
         data = plistlib.dumps(self._folder_to_plist(self.root_folder), fmt=self._format)
         with open(file_path, 'wb') as f:
@@ -226,7 +226,7 @@ class ChromeParser(BrowserParser):
 
     def save(self, file_path: Union[str, Path]) -> None:
         if not self.root_folder:
-            raise ValueError("No bookmarks to save")
+            raise ValueError(_("No bookmarks to save"))
 
         document = {k: v for k, v in self._document.items() if k != 'checksum'}
         roots = dict(self._document['roots'])

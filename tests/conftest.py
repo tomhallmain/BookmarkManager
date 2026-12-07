@@ -151,17 +151,14 @@ def pytest_sessionfinish(session, exitstatus):
 
 def repoint_singleton_bindings(monkeypatch, attr_name, old_obj, new_obj) -> None:
     """Repoint every imported module's module-level binding of *old_obj* to
-    *new_obj* (undone automatically by monkeypatch at test teardown).
+    *new_obj* (monkeypatch undoes it at teardown). Used for `app_info_cache`
+    by isolated_singletons and for classes by isolated_network.
 
-    A module doing `from x import singleton` holds its own reference, so
-    patching only the source module leaves that binding stale. The identity
-    check touches only bindings to the exact old object; modules imported
-    later reach the new object through the patched source module. It cannot
-    reach a reference copied onto an instance attribute, or a module first
-    imported during a test.
-
-    Used by isolated_singletons for `app_info_cache`; it also swaps
-    classes, see isolated_network.
+    A module doing `from x import singleton` holds its own reference, which
+    patching only the source module leaves stale. Only bindings to the exact
+    old object are touched; modules imported later reach the new object via
+    the patched source module. Not reached: a reference copied onto an
+    instance attribute, or a module first imported during a test.
     """
     for module in list(sys.modules.values()):
         try:

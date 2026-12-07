@@ -338,14 +338,14 @@ class NetworkHandler:
             signature = message_data.get('signature')
             
             if not encrypted or not signature:
-                raise ValueError("Invalid message format")
+                raise ValueError(_("Invalid message format"))
             
             # Decrypt the message
             decrypted = self._decrypt_message(encrypted, websocket.remote_address[0])
             data = json.loads(decrypted)
             
             if not self._validate_message(data):
-                raise ValueError("Invalid message structure")
+                raise ValueError(_("Invalid message structure"))
             
             # Update last message timestamp
             self.connection_states[websocket.remote_address[0]]['last_message'] = datetime.now()
@@ -388,7 +388,9 @@ class NetworkHandler:
             await websocket.close(4007, "Invalid message format")
         except Exception as e:
             logger.error(_("Error processing message: {0}").format(e), browser="NetworkHandler")
-            await websocket.close(4008, str(e))
+            # The close reason is protocol text: fixed, so it stays within the
+            # 123 bytes a close frame allows whatever the locale.
+            await websocket.close(4008, "Error processing message")
 
     def _receive_bookmarks(self, data: Dict, address: str) -> Dict:
         token = data.get('session_token', '')
@@ -433,7 +435,7 @@ class NetworkHandler:
     async def send_message(self, peer_address: str, message: str):
         """Send an encrypted message to a peer with error handling."""
         if peer_address not in self.connections:
-            raise ValueError("No connection to peer")
+            raise ValueError(_("No connection to peer"))
         
         try:
             encrypted = self._encrypt_message(message, peer_address)
@@ -460,7 +462,7 @@ class NetworkHandler:
     def _encrypt_message(self, message: str, peer_address: str) -> str:
         """Encrypt a message for a specific peer."""
         if peer_address not in self.peer_keys:
-            raise ValueError("No public key available for peer")
+            raise ValueError(_("No public key available for peer"))
         
         box = Box(self.private_key, self.peer_keys[peer_address])
         return box.encrypt(message.encode(), encoder=Base64Encoder).decode()
@@ -468,7 +470,7 @@ class NetworkHandler:
     def _decrypt_message(self, encrypted_message: str, peer_address: str) -> str:
         """Decrypt a message from a specific peer."""
         if peer_address not in self.peer_keys:
-            raise ValueError("No public key available for peer")
+            raise ValueError(_("No public key available for peer"))
         
         box = Box(self.private_key, self.peer_keys[peer_address])
         return box.decrypt(encrypted_message.encode(), encoder=Base64Encoder).decode()
@@ -527,9 +529,7 @@ class NetworkHandler:
         return True
 
     def _check_message_size(self, address: str, size: int) -> bool:
-        """Reject messages over `max_message_size`. Size relative to earlier
-        messages says nothing here: a bookmark list is legitimately far
-        larger than the pings before it."""
+        """Reject messages over `max_message_size`."""
         if size > self.max_message_size:
             logger.warning(_("Suspicious message size from {0}: {1} bytes").format(address, size), browser="NetworkHandler")
             return False

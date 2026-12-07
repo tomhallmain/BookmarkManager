@@ -122,7 +122,8 @@ class MainWindow(QMainWindow):
             self.show_status(_("No bookmarks were loaded"), True)
         
     def _restore_geometry(self):
-        """Qt moves a window restored off every current screen back onto one."""
+        """Restore the stored window size and position. Qt moves a window
+        restored off every current screen back onto one."""
         stored = app_info_cache.get(GEOMETRY_KEY)
         if isinstance(stored, str):
             try:

@@ -275,3 +275,16 @@ def test_invalid_port_is_not_remembered(network_tab, monkeypatch):
     network_tab.connect_manual()  # the modal guard answers the warning
 
     assert app_info_cache.get("network_port") is None
+
+
+@pytest.mark.parametrize("wire, shown", [
+    ("Bookmark request refused", "The bookmark request was refused"),
+    ("Something new", "Something new"),
+])
+def test_peer_errors_are_shown_in_the_local_language(network_tab, wire, shown):
+    from tests.ui.conftest import record_status
+    messages = record_status(network_tab, "network_status")
+
+    network_tab.handle_peer_error(wire)
+
+    assert messages == [(_("The other instance reported: {0}").format(_(shown)), True)]
