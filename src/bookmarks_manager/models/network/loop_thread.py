@@ -4,8 +4,8 @@ import concurrent.futures
 import threading
 from typing import Coroutine
 
-from utils.logger import logger
-from utils.translations import _
+from lib.logger import logger
+from lib.translations import _
 
 
 class LoopThread:

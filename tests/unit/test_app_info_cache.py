@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from utils.app_info_cache import AppInfoCache, CACHE_FILENAME
+from bookmarks_manager.persistence.app_info_cache import AppInfoCache, CACHE_FILENAME
 
 
 @pytest.fixture

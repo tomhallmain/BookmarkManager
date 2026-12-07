@@ -1,8 +1,8 @@
 import pytest
 
 from tests.fixtures.browser_data import find_by_title
-from models.bookmark import BrowserType
-from models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ def test_save_all_skips_listed_browsers(manager, chrome_file):
 
 
 def test_ensure_loaded_loads_each_browser_once(manager, monkeypatch):
-    from models.browser_bookmarks import BrowserBookmarks
+    from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
     calls = []
     original = BrowserBookmarks.load_browser_bookmarks
     monkeypatch.setattr(BrowserBookmarks, "load_browser_bookmarks",
@@ -111,7 +111,7 @@ def test_import_skips_duplicates_bad_schemes_and_malformed(manager):
 
 
 def test_import_flattens_received_folders(manager):
-    from models.bookmark import Bookmark, BookmarkFolder
+    from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
     manager.load_all_browsers()
     outer = BookmarkFolder(title="Outer")
     inner = BookmarkFolder(title="Inner")

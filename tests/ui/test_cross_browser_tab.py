@@ -3,11 +3,11 @@ import plistlib
 
 import pytest
 
-from models.bookmark import BrowserType
+from bookmarks_manager.models.bookmark import BrowserType
 from tests.fixtures.browser_data import find_by_title
 from tests.ui.conftest import tree_items
-from ui.cross_browser_tab import CrossBrowserTab
-from utils.translations import _
+from bookmarks_manager.ui.cross_browser_tab import CrossBrowserTab
+from lib.translations import _
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ def test_save_without_changes_says_so(safari_cross_tab, monkeypatch):
 
 
 def test_failed_save_names_the_browser(safari_cross_tab, safari_manager, monkeypatch):
-    from models.browser_bookmarks import BrowserBookmarks
+    from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
     instance = safari_manager.get_browser_instance(BrowserType.SAFARI)
     apple = find_by_title(instance.root_folder, "Apple")
     instance.edit_bookmark(apple, "Apple Inc", apple.url)
@@ -162,7 +162,7 @@ def test_threshold_and_tab_are_restored(qtbot, safari_cross_tab, safari_manager)
 
 @pytest.mark.parametrize("stored", ["0.5", 5.0, True, None])
 def test_invalid_cached_threshold_uses_default(qtbot, safari_manager, stored):
-    from utils.app_info_cache import app_info_cache
+    from bookmarks_manager.persistence.app_info_cache import app_info_cache
     app_info_cache.set("similarity_threshold", stored)
     app_info_cache.set("cross_browser_tab_index", 7)
 

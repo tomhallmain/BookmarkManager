@@ -3,7 +3,7 @@ import locale
 import os
 from pathlib import Path
 
-from utils.logger import logger
+from lib.logger import logger
 
 _LOCALE_DIR = str(Path(__file__).resolve().parent.parent / "locale")
 _DEFAULT_LOCALE = "en"

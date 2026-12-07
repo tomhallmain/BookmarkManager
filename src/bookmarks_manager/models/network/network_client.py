@@ -10,9 +10,9 @@ from nacl.encoding import Base64Encoder
 import secrets
 import websockets
 
-from models.network.network_events import NetworkCallType
-from utils.logger import logger
-from utils.translations import _
+from bookmarks_manager.models.network.network_events import NetworkCallType
+from lib.logger import logger
+from lib.translations import _
 
 
 class NetworkClient:

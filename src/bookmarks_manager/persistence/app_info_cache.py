@@ -6,9 +6,9 @@ import shutil
 import tempfile
 import threading
 
-from utils.app_paths import app_data_dir
-from utils.logger import logger
-from utils.translations import _
+from lib.app_paths import app_data_dir
+from lib.logger import logger
+from lib.translations import _
 
 CACHE_FILENAME = "app_info_cache.json"
 

@@ -3,9 +3,9 @@ import sqlite3
 import pytest
 
 from tests.fixtures.browser_data import find_by_title, walk
-from models.bookmark import Bookmark, BookmarkFolder, BrowserType
-from models.browser_bookmarks import BrowserBookmarks
-from models.browser_parsers import FirefoxParser
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder, BrowserType
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.browser_parsers import FirefoxParser
 
 
 def test_parse_reads_given_file_and_leaves_it_untouched(firefox_file):

@@ -8,9 +8,9 @@ import pytest
 from tests.fixtures.browser_data import (
     chrome_bookmarks_data, find_by_title, safari_bookmarks_data, walk,
 )
-from models.bookmark import BookmarkFolder, BrowserType
-from models.browser_bookmarks import BrowserBookmarks
-from utils.utils import normalize_url
+from bookmarks_manager.models.bookmark import BookmarkFolder, BrowserType
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.utils.utils import normalize_url
 
 
 @pytest.fixture
@@ -293,7 +293,7 @@ def test_backup_happens_once_per_session(safari, safari_file):
 
 
 def test_old_backups_are_pruned(safari):
-    from models.browser_bookmarks import MAX_BACKUPS_PER_BROWSER
+    from bookmarks_manager.models.browser_bookmarks import MAX_BACKUPS_PER_BROWSER
     backup_dir = _app_data_dir() / "backups" / "Safari"
     backup_dir.mkdir(parents=True)
     old = [backup_dir / f"20000101-0000{i:02d}_Bookmarks.plist"

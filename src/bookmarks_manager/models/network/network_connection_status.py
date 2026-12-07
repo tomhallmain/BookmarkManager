@@ -1,10 +1,10 @@
 from dataclasses import dataclass, asdict, field
 from typing import Optional, Dict, List
-from models.network.network_events import ServiceDiscoveredEvent, ConnectionStatusEvent, NetworkConnectionStatusType
+from bookmarks_manager.models.network.network_events import ServiceDiscoveredEvent, ConnectionStatusEvent, NetworkConnectionStatusType
 import json
 from datetime import datetime
 
-from utils.translations import _
+from lib.translations import _
 
 @dataclass
 class NetworkConnectionStatus:

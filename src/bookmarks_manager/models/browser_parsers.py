@@ -11,7 +11,7 @@ from typing import Dict, Any, Union, List
 from .bookmark import Bookmark, BookmarkFolder, BookmarkType
 from datetime import datetime
 
-from utils.translations import _
+from lib.translations import _
 
 class BrowserParser:
     """Base class for browser-specific bookmark parsers"""

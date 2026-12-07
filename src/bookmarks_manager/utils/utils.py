@@ -1,7 +1,7 @@
 from difflib import SequenceMatcher
 from urllib.parse import urlparse, urlunparse
-from .logger import logger
-from utils.translations import _
+from lib.logger import logger
+from lib.translations import _
 
 def normalize_url(url: str) -> str:
     """

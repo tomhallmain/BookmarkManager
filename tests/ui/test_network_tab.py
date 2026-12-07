@@ -3,12 +3,12 @@ import pytest
 from PySide6.QtWidgets import QListWidgetItem
 from PySide6.QtCore import Qt
 
-from models.bookmark import BrowserType
-from models.network.network_events import NetworkConnectionStatusType
-from models.network.network_handler import NetworkHandler
-from ui.network_tab import NetworkTab
-from models.network.network_events import NetworkCallType
-from utils.translations import _
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.network.network_events import NetworkConnectionStatusType
+from bookmarks_manager.models.network.network_handler import NetworkHandler
+from bookmarks_manager.ui.network_tab import NetworkTab
+from bookmarks_manager.models.network.network_events import NetworkCallType
+from lib.translations import _
 
 
 @pytest.fixture
@@ -168,7 +168,7 @@ def test_cleanup_releases_the_handlers_provider(network_tab):
 # --- Sharing selected bookmarks -------------------------------------------------------
 
 def picker(qtbot, manager):
-    from ui.bookmark_picker_dialog import BookmarkPickerDialog
+    from bookmarks_manager.ui.bookmark_picker_dialog import BookmarkPickerDialog
     root = manager.get_browser_instance(BrowserType.CHROME).root_folder
     dialog = BookmarkPickerDialog(None, root, "Pick")
     qtbot.addWidget(dialog)
@@ -268,7 +268,7 @@ def test_network_settings_are_restored(qtbot, network_tab, chrome_manager, monke
 
 
 def test_invalid_port_is_not_remembered(network_tab, monkeypatch):
-    from utils.app_info_cache import app_info_cache
+    from bookmarks_manager.persistence.app_info_cache import app_info_cache
     network_tab.host_input.setText("192.0.2.7")
     network_tab.port_input.setText("abc")
 

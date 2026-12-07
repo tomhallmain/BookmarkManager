@@ -10,7 +10,7 @@ import subprocess
 from typing import Optional, Set
 
 from .bookmark import BrowserType
-from utils.logger import logger
+from lib.logger import logger
 
 # Executable names, lower case, without ".exe". Linux truncates process
 # names to 15 characters ("chromium-browse").

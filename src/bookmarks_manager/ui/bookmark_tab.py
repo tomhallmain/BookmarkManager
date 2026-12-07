@@ -8,14 +8,14 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 
-from models.bookmark_manager import BookmarkManager
-from models.browser_bookmarks import BrowserBookmarks
-from models.bookmark import Bookmark, BookmarkFolder
-from ui.bookmark_dialog import BookmarkDialog
-from ui.save_confirmation import confirm_save_while_running
-from utils.app_info_cache import app_info_cache
-from utils.logger import logger
-from utils.translations import _
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
+from bookmarks_manager.ui.bookmark_dialog import BookmarkDialog
+from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
+from bookmarks_manager.persistence.app_info_cache import app_info_cache
+from lib.logger import logger
+from lib.translations import _
 
 
 # app_info_cache key of the browser selected in the combo box.

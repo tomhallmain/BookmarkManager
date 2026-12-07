@@ -4,10 +4,10 @@ import time
 
 import pytest
 
-from models.network.loop_thread import LoopThread
-from models.network.network_client import NetworkClient
-from models.network.network_events import NetworkCallType
-from models.network.network_handler import NetworkHandler
+from bookmarks_manager.models.network.loop_thread import LoopThread
+from bookmarks_manager.models.network.network_client import NetworkClient
+from bookmarks_manager.models.network.network_events import NetworkCallType
+from bookmarks_manager.models.network.network_handler import NetworkHandler
 from tests.integration.conftest import free_port
 
 BOOKMARKS = [{"type": "bookmark", "title": "Example", "url": "https://www.example.com/"}]

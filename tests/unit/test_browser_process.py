@@ -2,11 +2,11 @@
 import subprocess
 from types import SimpleNamespace
 
-from models import browser_process
-from models.bookmark import BrowserType
+from bookmarks_manager.models import browser_process
+from bookmarks_manager.models.bookmark import BrowserType
 # The autouse `running_processes` fixture replaces this function; keep the
 # real one to test it.
-from models.browser_process import running_process_names as real_running_process_names
+from bookmarks_manager.models.browser_process import running_process_names as real_running_process_names
 
 
 def fake_run(monkeypatch, stdout=None, error=None):

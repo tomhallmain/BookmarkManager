@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from models.bookmark import BookmarkFolder
-from models.path_manager import PathManager
+from bookmarks_manager.models.bookmark import BookmarkFolder
+from bookmarks_manager.models.path_manager import PathManager
 
 
 # --- Sample browser data -----------------------------------------------------

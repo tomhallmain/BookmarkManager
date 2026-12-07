@@ -5,8 +5,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QStyle, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout)
 
-from models.bookmark import Bookmark, BookmarkFolder
-from utils.translations import _
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
+from lib.translations import _
 
 
 class BookmarkPickerDialog(QDialog):

@@ -2,7 +2,7 @@
 Root conftest for the BookmarkManager test suite.
 
 IMPORTANT: The env vars below must be set at module load time, before any app
-module is imported: importing any of them runs `utils.logger.setup_logging()`,
+module is imported: importing any of them runs `lib.logger.setup_logging()`,
 which rotates and deletes log files in the app data dir, and `PathManager()`
 resolves the home directory at construction. Each test then gets its own home
 and app data dir via the isolated_singletons fixture.
@@ -18,10 +18,12 @@ from pathlib import Path
 
 import pytest
 
-# Project root on sys.path (pytest.ini's `pythonpath` covers this too).
+# Project root (lib/, tests/) and src/ (the bookmarks_manager package) on
+# sys.path; pytest.ini's `pythonpath` covers this too.
 _project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if _project_root not in sys.path:
-    sys.path.insert(0, _project_root)
+for _path in (_project_root, os.path.join(_project_root, "src")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 # Prevent Qt from trying to open a display during headless test runs.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -72,7 +74,7 @@ atexit.register(logging.shutdown)
 # regardless of the host locale. I18N._() dereferences I18N.translate at call
 # time, so this covers all later calls.
 # ---------------------------------------------------------------------------
-from utils.translations import I18N  # noqa: E402
+from lib.translations import I18N  # noqa: E402
 
 I18N.install_locale("en", verbose=False)
 
@@ -82,8 +84,8 @@ from tests.fixtures.browser_data import (  # noqa: E402,F401
     chrome_file, darwin_chrome_file, darwin_paths, edge_file, firefox_file,
     linux_paths, safari_file,
 )
-from models.path_manager import PathManager  # noqa: E402
-import utils.app_info_cache as app_info_cache_module  # noqa: E402
+from bookmarks_manager.models.path_manager import PathManager  # noqa: E402
+import bookmarks_manager.persistence.app_info_cache as app_info_cache_module  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +270,7 @@ def running_processes(monkeypatch):
     """Replace the OS process list with a set the test controls (empty by
     default), so a browser the user has open never changes a test's outcome.
     Add names such as "chrome" to simulate a running browser."""
-    from models import browser_process
+    from bookmarks_manager.models import browser_process
     names = set()
     monkeypatch.setattr(browser_process, "running_process_names", lambda: set(names))
     return names

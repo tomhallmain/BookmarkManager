@@ -3,7 +3,7 @@ import sys
 import shutil
 from datetime import datetime
 from pathlib import Path
-from utils.app_paths import app_data_dir
+from lib.app_paths import app_data_dir
 
 # The current log file, set by setup_logging().
 log_file: Path = None
@@ -12,7 +12,7 @@ log_file: Path = None
 # Configure logging
 def setup_logging():
     """Configure logging for the application. The startup message is logged
-    by main.py: it must be translated, and utils.translations imports this
+    by main.py: it must be translated, and lib.translations imports this
     module, so importing it back here would be circular."""
     global log_file
     log_dir = app_data_dir() / "logs"

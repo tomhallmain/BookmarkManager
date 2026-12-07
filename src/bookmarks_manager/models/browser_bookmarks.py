@@ -7,9 +7,9 @@ import shutil
 from .bookmark import Bookmark, BookmarkFolder, BrowserType
 from .browser_parsers import SafariParser, ChromeParser, FirefoxParser
 from .path_manager import PathManager
-from utils.utils import url_similarity, logger
-from utils.app_paths import app_data_dir
-from utils.translations import _
+from bookmarks_manager.utils.utils import url_similarity, logger
+from lib.app_paths import app_data_dir
+from lib.translations import _
 
 # Older backups beyond this many per browser are deleted.
 MAX_BACKUPS_PER_BROWSER = 10

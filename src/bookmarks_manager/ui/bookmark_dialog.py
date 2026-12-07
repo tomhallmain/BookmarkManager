@@ -4,8 +4,8 @@ from typing import Optional
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
                                QMessageBox)
 
-from models.bookmark import Bookmark
-from utils.translations import _
+from bookmarks_manager.models.bookmark import Bookmark
+from lib.translations import _
 
 
 class BookmarkDialog(QDialog):

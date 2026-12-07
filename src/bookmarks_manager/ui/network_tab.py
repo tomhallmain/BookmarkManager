@@ -8,19 +8,19 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QObject, QTimer, Signal
 
-from models.bookmark_manager import BookmarkManager
-from models.network.loop_thread import LoopThread
-from models.network.network_client import NetworkClient
-from models.network.network_connection_status import NetworkConnectionStatus
-from models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.network.loop_thread import LoopThread
+from bookmarks_manager.models.network.network_client import NetworkClient
+from bookmarks_manager.models.network.network_connection_status import NetworkConnectionStatus
+from bookmarks_manager.models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
                                            NetworkCallType, NetworkConnectionStatusType)
-from models.network.network_handler import NetworkHandler
-from models.network.service_browser import ServiceBrowser
-from ui.bookmark_picker_dialog import BookmarkPickerDialog
-from ui.save_confirmation import confirm_save_while_running
-from utils.app_info_cache import app_info_cache
-from utils.logger import logger
-from utils.translations import _
+from bookmarks_manager.models.network.network_handler import NetworkHandler
+from bookmarks_manager.models.network.service_browser import ServiceBrowser
+from bookmarks_manager.ui.bookmark_picker_dialog import BookmarkPickerDialog
+from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
+from bookmarks_manager.persistence.app_info_cache import app_info_cache
+from lib.logger import logger
+from lib.translations import _
 
 DEFAULT_PORT = 8765
 

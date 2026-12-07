@@ -1,10 +1,10 @@
 """Ask before saving to a browser that is running."""
 from PySide6.QtWidgets import QMessageBox
 
-from models import browser_process
-from models.browser_bookmarks import BrowserBookmarks
-from utils.logger import logger
-from utils.translations import _
+from bookmarks_manager.models import browser_process
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from lib.logger import logger
+from lib.translations import _
 
 
 def confirm_save_while_running(parent, instance: BrowserBookmarks, closing: bool = False) -> bool:

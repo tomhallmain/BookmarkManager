@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Union, TYPE_CHECKING
 import platform
 import uuid
 
-from utils.utils import normalize_url
+from bookmarks_manager.utils.utils import normalize_url
 
 if TYPE_CHECKING:
     from .bookmark import Bookmark, BookmarkFolder

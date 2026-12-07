@@ -8,9 +8,9 @@ import socket
 # from nacl.public import PublicKey
 # from nacl.encoding import Base64Encoder
 
-from utils.logger import logger
-from utils.translations import _
-from models.network.network_events import ServiceDiscoveredEvent
+from lib.logger import logger
+from lib.translations import _
+from bookmarks_manager.models.network.network_events import ServiceDiscoveredEvent
 
 
 class NetworkServiceListener(ServiceListener):

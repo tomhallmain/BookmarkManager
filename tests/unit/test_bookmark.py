@@ -1,7 +1,7 @@
 import pytest
 
-from models.bookmark import Bookmark, BookmarkFolder, BookmarkType, BrowserType
-from utils.utils import normalize_url
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder, BookmarkType, BrowserType
+from bookmarks_manager.utils.utils import normalize_url
 
 
 def test_bookmark_computes_normalized_url():

@@ -7,10 +7,10 @@ import json
 
 import pytest
 
-from models.network.loop_thread import LoopThread
-from models.network.network_client import NetworkClient
-from models.network.network_events import NetworkCallType
-from models.network.network_handler import NetworkHandler
+from bookmarks_manager.models.network.loop_thread import LoopThread
+from bookmarks_manager.models.network.network_client import NetworkClient
+from bookmarks_manager.models.network.network_events import NetworkCallType
+from bookmarks_manager.models.network.network_handler import NetworkHandler
 
 
 def test_send_bookmarks_accepts_call_type():

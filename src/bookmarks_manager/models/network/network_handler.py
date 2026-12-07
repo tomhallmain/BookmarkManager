@@ -15,9 +15,9 @@ import secrets
 import websockets
 from zeroconf import ServiceInfo, Zeroconf
 
-from utils.logger import logger
-from utils.translations import _
-from models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
+from lib.logger import logger
+from lib.translations import _
+from bookmarks_manager.models.network.network_events import (ServiceDiscoveredEvent, ConnectionStatusEvent,
                                            NetworkCallType)
 
 # Called on the handler's loop thread with (call type, peer address); the

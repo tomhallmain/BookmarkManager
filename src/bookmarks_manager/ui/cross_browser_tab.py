@@ -6,12 +6,12 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QAction
 from typing import Optional
 
-from models.bookmark_manager import BookmarkManager
-from models.bookmark import Bookmark, BrowserType
-from utils.utils import are_urls_similar, url_similarity, logger
-from ui.save_confirmation import confirm_save_while_running
-from utils.app_info_cache import app_info_cache
-from utils.translations import _
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.bookmark import Bookmark, BrowserType
+from bookmarks_manager.utils.utils import are_urls_similar, url_similarity, logger
+from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
+from bookmarks_manager.persistence.app_info_cache import app_info_cache
+from lib.translations import _
 
 # app_info_cache keys.
 THRESHOLD_KEY = "similarity_threshold"

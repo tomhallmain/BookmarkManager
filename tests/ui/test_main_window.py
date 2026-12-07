@@ -8,12 +8,12 @@ import json
 
 import pytest
 
-from models.bookmark import BrowserType
-from models.browser_bookmarks import BrowserBookmarks
-from models.path_manager import PathManager
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.path_manager import PathManager
 from tests.fixtures.browser_data import chrome_bookmarks_data
 from tests.ui.conftest import tree_items
-from ui.main_window import MainWindow
+from bookmarks_manager.ui.main_window import MainWindow
 
 
 @pytest.fixture
@@ -112,7 +112,7 @@ def test_cross_browser_reload_redraws_bookmarks_tab(qtbot, host_chrome_file):
 
 
 def test_close_stores_ui_state_for_the_next_start(qtbot, host_chrome_file):
-    from utils.app_info_cache import app_info_cache
+    from bookmarks_manager.persistence.app_info_cache import app_info_cache
     win = MainWindow()
     qtbot.addWidget(win)
     win.tab_widget.setCurrentIndex(2)

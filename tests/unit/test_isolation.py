@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 
 from tests.conftest import _bootstrap_tmp
-from models.bookmark import BrowserType
-from models.path_manager import PathManager
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.path_manager import PathManager
 
 
 def _inside(path, root) -> bool:
@@ -37,19 +37,19 @@ def test_log_file_is_in_bootstrap_dir():
 
 
 def test_log_file_path_is_published_for_the_startup_message():
-    """main.py logs the startup message with utils.logger.log_file."""
-    from utils import logger as logging_setup
+    """main.py logs the startup message with lib.logger.log_file."""
+    from lib import logger as logging_setup
 
     assert logging_setup.log_file.name == "bookmark_manager.log"
     assert _inside(str(logging_setup.log_file), _bootstrap_tmp)
 
 
 def test_app_info_cache_is_per_test(tmp_path):
-    import utils.app_info_cache as module
-    import ui.bookmark_tab
+    import bookmarks_manager.persistence.app_info_cache as module
+    import bookmarks_manager.ui.bookmark_tab
 
     assert _inside(module.app_info_cache.cache_path, tmp_path)
-    assert ui.bookmark_tab.app_info_cache is module.app_info_cache
+    assert bookmarks_manager.ui.bookmark_tab.app_info_cache is module.app_info_cache
 
 
 def test_default_path_manager_resolves_into_test_home(fake_home):
@@ -76,7 +76,7 @@ def test_real_file_guard_watches_real_paths_only():
 
 def test_zeroconf_is_replaced_everywhere():
     import zeroconf
-    from models.network import network_handler, service_browser
+    from bookmarks_manager.models.network import network_handler, service_browser
     from tests.conftest import FakeZeroconf
 
     assert zeroconf.Zeroconf is FakeZeroconf
@@ -85,7 +85,7 @@ def test_zeroconf_is_replaced_everywhere():
 
 
 def test_network_handler_registers_only_with_fake(isolated_network):
-    from models.network.network_handler import NetworkHandler
+    from bookmarks_manager.models.network.network_handler import NetworkHandler
 
     handler = NetworkHandler()
 

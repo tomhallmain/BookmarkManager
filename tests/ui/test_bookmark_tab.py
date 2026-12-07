@@ -5,14 +5,14 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
 
-from models.bookmark import BrowserType
-from models.bookmark_manager import BookmarkManager
-from models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
 from tests.fixtures.browser_data import find_by_title
 from tests.ui.conftest import accept_dialogs, record_status, tree_items
-from ui.bookmark_tab import BookmarkTab
-from ui.cross_browser_tab import CrossBrowserTab
-from utils.translations import _
+from bookmarks_manager.ui.bookmark_tab import BookmarkTab
+from bookmarks_manager.ui.cross_browser_tab import CrossBrowserTab
+from lib.translations import _
 
 
 @pytest.fixture
@@ -271,7 +271,7 @@ def test_bookmark_menu_offers_open_edit_delete(chrome_tab):
 
 
 def test_read_only_browser_menu_only_opens(qtbot, linux_paths, firefox_file):
-    from models.bookmark_manager import BookmarkManager
+    from bookmarks_manager.models.bookmark_manager import BookmarkManager
     tab = BookmarkTab(BookmarkManager(path_manager=linux_paths))
     qtbot.addWidget(tab)
     root = model_root(tab)
@@ -362,7 +362,7 @@ def test_tree_follows_cross_browser_reload(qtbot, chrome_tab, chrome_manager, ch
 # --- Dialog -------------------------------------------------------------------------
 
 def test_dialog_stays_open_while_fields_are_empty(qtbot):
-    from ui.bookmark_dialog import BookmarkDialog
+    from bookmarks_manager.ui.bookmark_dialog import BookmarkDialog
     dialog = BookmarkDialog()
     qtbot.addWidget(dialog)
     accepted = []
@@ -392,7 +392,7 @@ def test_selected_browser_is_restored(qtbot, mixed_manager, darwin_paths):
 
 
 def test_unavailable_remembered_browser_falls_back(qtbot, mixed_manager):
-    from utils.app_info_cache import app_info_cache
+    from bookmarks_manager.persistence.app_info_cache import app_info_cache
     app_info_cache.set("bookmark_tab_browser", "Firefox")
 
     tab = BookmarkTab(mixed_manager)

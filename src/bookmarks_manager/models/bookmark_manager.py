@@ -1,12 +1,12 @@
 from typing import List, Dict, Optional
 from urllib.parse import urlparse
 
-from models.bookmark import Bookmark, BookmarkFolder, BookmarkType
-from models.browser_bookmarks import BrowserBookmarks
-from models.bookmark import BrowserType
-from models.path_manager import PathManager
-from utils.utils import url_similarity, logger
-from utils.translations import _
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder, BookmarkType
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.path_manager import PathManager
+from bookmarks_manager.utils.utils import url_similarity, logger
+from lib.translations import _
 
 class BookmarkManager:
     """Manages bookmarks across multiple browsers"""

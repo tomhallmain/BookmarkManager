@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
 
 
 @pytest.fixture(scope="session")

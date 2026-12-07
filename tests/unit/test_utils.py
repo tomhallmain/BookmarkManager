@@ -1,7 +1,7 @@
 import pytest
 
-from models.bookmark import Bookmark
-from utils.utils import normalize_url, url_similarity, are_urls_similar
+from bookmarks_manager.models.bookmark import Bookmark
+from bookmarks_manager.utils.utils import normalize_url, url_similarity, are_urls_similar
 
 
 def bm(url: str) -> Bookmark:

@@ -8,19 +8,19 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout,
 from PySide6.QtCore import Qt, QByteArray, QModelIndex, QTimer, Signal
 from PySide6.QtGui import QStandardItemModel, QStandardItem, QIcon, QAction
 
-from models.bookmark_manager import BookmarkManager
-from models.browser_bookmarks import BrowserBookmarks
-from models.bookmark import Bookmark, BookmarkFolder
-from ui.cross_browser_tab import CrossBrowserTab
-from utils.app_info_cache import app_info_cache
-from utils.logger import logger
-from utils.translations import _
-from ui.network_tab import NetworkTab
-from ui.bookmark_tab import BookmarkTab
-from ui.save_confirmation import confirm_save_while_running
-from models.network.loop_thread import LoopThread
-from models.network.network_handler import NetworkHandler
-from ui.app_style import AppStyle
+from bookmarks_manager.models.bookmark_manager import BookmarkManager
+from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
+from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
+from bookmarks_manager.ui.cross_browser_tab import CrossBrowserTab
+from bookmarks_manager.persistence.app_info_cache import app_info_cache
+from lib.logger import logger
+from lib.translations import _
+from bookmarks_manager.ui.network_tab import NetworkTab
+from bookmarks_manager.ui.bookmark_tab import BookmarkTab
+from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
+from bookmarks_manager.models.network.loop_thread import LoopThread
+from bookmarks_manager.models.network.network_handler import NetworkHandler
+from bookmarks_manager.ui.app_style import AppStyle
 import threading
 
 ## TODO add a way to access bookmarks from other computers on the same network or via HFS etc
