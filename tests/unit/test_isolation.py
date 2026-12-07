@@ -44,6 +44,14 @@ def test_log_file_path_is_published_for_the_startup_message():
     assert _inside(str(logging_setup.log_file), _bootstrap_tmp)
 
 
+def test_app_info_cache_is_per_test(tmp_path):
+    import utils.app_info_cache as module
+    import ui.bookmark_tab
+
+    assert _inside(module.app_info_cache.cache_path, tmp_path)
+    assert ui.bookmark_tab.app_info_cache is module.app_info_cache
+
+
 def test_default_path_manager_resolves_into_test_home(fake_home):
     pm = PathManager()
     assert pm.home.resolve() == fake_home.resolve()

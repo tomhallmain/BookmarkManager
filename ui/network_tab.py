@@ -18,10 +18,23 @@ from models.network.network_handler import NetworkHandler
 from models.network.service_browser import ServiceBrowser
 from ui.bookmark_picker_dialog import BookmarkPickerDialog
 from ui.save_confirmation import confirm_save_while_running
+from utils.app_info_cache import app_info_cache
 from utils.logger import logger
 from utils.translations import _
 
 DEFAULT_PORT = 8765
+
+
+# app_info_cache keys. Host and port are stored when a manual connect is tried.
+HOST_KEY = "network_host"
+PORT_KEY = "network_port"
+SHARE_ALL_KEY = "share_all_bookmarks"
+SYNC_KEY = "two_way_sync"
+
+
+def _cached_str(key, default):
+    value = app_info_cache.get(key)
+    return value if isinstance(value, str) else default
 
 
 class _MainThreadBridge(QObject):
@@ -104,7 +117,8 @@ class NetworkTab(QWidget):
         self.host_input.setPlaceholderText(_("Enter IP address or hostname"))
         self.port_input = QLineEdit()
         self.port_input.setPlaceholderText(_("Port (default: {0})").format(DEFAULT_PORT))
-        self.port_input.setText(str(DEFAULT_PORT))
+        self.host_input.setText(_cached_str(HOST_KEY, ""))
+        self.port_input.setText(_cached_str(PORT_KEY, str(DEFAULT_PORT)))
 
         connect_button = QPushButton(_("Connect"))
         connect_button.clicked.connect(self.connect_manual)
@@ -143,13 +157,15 @@ class NetworkTab(QWidget):
         # Share options
         share_options = QHBoxLayout()
         self.share_all_checkbox = QCheckBox(_("Share All Bookmarks"))
-        self.share_all_checkbox.setChecked(True)  # Default to sharing all
+        self.share_all_checkbox.setChecked(app_info_cache.get(SHARE_ALL_KEY, True) is not False)
+        self.share_all_checkbox.toggled.connect(lambda on: app_info_cache.set(SHARE_ALL_KEY, on))
         share_options.addWidget(self.share_all_checkbox)
 
         # Sync options
         sync_options = QHBoxLayout()
         self.sync_checkbox = QCheckBox(_("Enable Two-Way Sync"))
-        self.sync_checkbox.setChecked(True)  # Default to enabling sync
+        self.sync_checkbox.setChecked(app_info_cache.get(SYNC_KEY, True) is not False)
+        self.sync_checkbox.toggled.connect(lambda on: app_info_cache.set(SYNC_KEY, on))
         sync_options.addWidget(self.sync_checkbox)
 
         # Operation buttons
@@ -216,6 +232,8 @@ class NetworkTab(QWidget):
         except ValueError:
             QMessageBox.warning(self, _("Error"), _("The port must be a number"))
             return
+        app_info_cache.set(HOST_KEY, host)
+        app_info_cache.set(PORT_KEY, str(port))
         self._connect(host, port, {'name': host, 'address': f"{host}:{port}"})
 
     def _on_instance_double_clicked(self, item: QListWidgetItem):

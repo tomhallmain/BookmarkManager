@@ -109,3 +109,23 @@ def test_cross_browser_reload_redraws_bookmarks_tab(qtbot, host_chrome_file):
     root = win.bookmark_manager.get_current_browser_instance().root_folder
     assert all(root.find_child(item.data(0, Qt.UserRole)) is not None
                for item in tree_items(tree))
+
+
+def test_close_stores_ui_state_for_the_next_start(qtbot, host_chrome_file):
+    from utils.app_info_cache import app_info_cache
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.tab_widget.setCurrentIndex(2)
+
+    win.close()
+
+    stored = json.loads(open(app_info_cache.cache_path, encoding="utf-8").read())["info"]
+    assert stored["main_window_tab_index"] == 2
+    assert isinstance(stored["main_window_geometry"], str) and stored["main_window_geometry"]
+
+    restarted = MainWindow()
+    qtbot.addWidget(restarted)
+    try:
+        assert restarted.tab_widget.currentIndex() == 2
+    finally:
+        restarted.close()

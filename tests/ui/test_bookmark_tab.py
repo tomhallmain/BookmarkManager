@@ -5,6 +5,8 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
 
+from models.bookmark import BrowserType
+from models.bookmark_manager import BookmarkManager
 from models.browser_bookmarks import BrowserBookmarks
 from tests.fixtures.browser_data import find_by_title
 from tests.ui.conftest import accept_dialogs, record_status, tree_items
@@ -373,3 +375,27 @@ def test_dialog_stays_open_while_fields_are_empty(qtbot):
     dialog.url_input.setText("https://example.com/")
     dialog.accept()
     assert accepted == [True]
+
+
+# --- Remembered selection -----------------------------------------------------
+
+def test_selected_browser_is_restored(qtbot, mixed_manager, darwin_paths):
+    tab = BookmarkTab(mixed_manager)
+    qtbot.addWidget(tab)
+    tab.browser_combo.setCurrentIndex(tab.browser_combo.findText("Chrome"))
+
+    restarted = BookmarkTab(BookmarkManager(path_manager=darwin_paths))
+    qtbot.addWidget(restarted)
+
+    assert restarted.browser_combo.currentText() == "Chrome"
+    assert restarted.bookmark_manager.current_browser == BrowserType.CHROME
+
+
+def test_unavailable_remembered_browser_falls_back(qtbot, mixed_manager):
+    from utils.app_info_cache import app_info_cache
+    app_info_cache.set("bookmark_tab_browser", "Firefox")
+
+    tab = BookmarkTab(mixed_manager)
+    qtbot.addWidget(tab)
+
+    assert tab.browser_combo.currentText() == "Safari"

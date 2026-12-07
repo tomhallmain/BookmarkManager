@@ -13,8 +13,13 @@ from models.browser_bookmarks import BrowserBookmarks
 from models.bookmark import Bookmark, BookmarkFolder
 from ui.bookmark_dialog import BookmarkDialog
 from ui.save_confirmation import confirm_save_while_running
+from utils.app_info_cache import app_info_cache
 from utils.logger import logger
 from utils.translations import _
+
+
+# app_info_cache key of the browser selected in the combo box.
+BROWSER_KEY = "bookmark_tab_browser"
 
 
 class BookmarkTab(QWidget):
@@ -71,9 +76,12 @@ class BookmarkTab(QWidget):
             QMessageBox.critical(self, _("Error"), _("Failed to load bookmarks from any browser"))
             return
 
-        start = next((b for b in loaded
-                      if self.bookmark_manager.get_browser_instance(b).has_bookmarks()),
-                     loaded[0])
+        # The browser chosen last time, if it loaded; else the first with bookmarks.
+        start = next((b for b in loaded if b.value == app_info_cache.get(BROWSER_KEY)), None)
+        if start is None:
+            start = next((b for b in loaded
+                          if self.bookmark_manager.get_browser_instance(b).has_bookmarks()),
+                         loaded[0])
         logger.debug("Starting with browser", browser=start.value)
         self.bookmark_manager.current_browser = start
 
@@ -104,6 +112,7 @@ class BookmarkTab(QWidget):
             return
         browser = self.browser_combo.itemData(index)
         self.bookmark_manager.current_browser = browser
+        app_info_cache.set(BROWSER_KEY, browser.value)
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         if browser_instance.root_folder is None:
             if not browser_instance.load_browser_bookmarks():

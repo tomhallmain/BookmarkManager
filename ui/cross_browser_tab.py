@@ -10,7 +10,22 @@ from models.bookmark_manager import BookmarkManager
 from models.bookmark import Bookmark, BrowserType
 from utils.utils import are_urls_similar, url_similarity, logger
 from ui.save_confirmation import confirm_save_while_running
+from utils.app_info_cache import app_info_cache
 from utils.translations import _
+
+# app_info_cache keys.
+THRESHOLD_KEY = "similarity_threshold"
+TAB_KEY = "cross_browser_tab_index"
+
+
+def _cached_float(key, default, low, high):
+    """A cached number within [low, high], else *default*: the file can be
+    edited by hand."""
+    value = app_info_cache.get(key)
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high:
+        return float(value)
+    return default
+
 
 class CrossBrowserTab(QWidget):
     # Define a signal for status messages
@@ -84,8 +99,9 @@ class CrossBrowserTab(QWidget):
         threshold_layout.addWidget(QLabel(_("Similarity threshold:")))
         self.threshold_spin = QDoubleSpinBox()
         self.threshold_spin.setRange(0.0, 1.0)
-        self.threshold_spin.setValue(0.8)
         self.threshold_spin.setSingleStep(0.1)
+        self.threshold_spin.setValue(_cached_float(THRESHOLD_KEY, 0.8, 0.0, 1.0))
+        self.threshold_spin.valueChanged.connect(lambda v: app_info_cache.set(THRESHOLD_KEY, v))
         threshold_layout.addWidget(self.threshold_spin)
         
         similar_controls.addLayout(threshold_layout)
@@ -117,6 +133,11 @@ class CrossBrowserTab(QWidget):
         tabs.addTab(search_tab, _("Search"))
         tabs.addTab(similar_tab, _("Similar Bookmarks"))
         
+        self.tabs = tabs
+        index = app_info_cache.get(TAB_KEY, 0)
+        if isinstance(index, int) and 0 <= index < tabs.count():
+            tabs.setCurrentIndex(index)
+        tabs.currentChanged.connect(lambda i: app_info_cache.set(TAB_KEY, i))
         layout.addWidget(tabs)
         
         # Add buttons

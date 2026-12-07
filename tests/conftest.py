@@ -31,10 +31,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from appdirs import user_data_dir as _user_data_dir  # noqa: E402
 
 _real_home = os.path.expanduser("~")
-_real_log_dir = os.path.join(
-    os.environ.get("BOOKMARKMANAGER_APP_DATA_DIR") or _user_data_dir("BookmarkManager"),
-    "logs",
-)
+_real_app_data_dir = (os.environ.get("BOOKMARKMANAGER_APP_DATA_DIR")
+                      or _user_data_dir("BookmarkManager"))
+_real_log_dir = os.path.join(_real_app_data_dir, "logs")
 
 # ---------------------------------------------------------------------------
 # Module-level bootstrap: point env vars at a throwaway dir before first import
@@ -84,14 +83,15 @@ from tests.fixtures.browser_data import (  # noqa: E402,F401
     linux_paths, safari_file,
 )
 from models.path_manager import PathManager  # noqa: E402
+import utils.app_info_cache as app_info_cache_module  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
 # Real user files: snapshot now, compare at session end
 #
 # Only stat() is used, so the files are never opened. Covers each browser's
-# bookmark file under the real home and the real log dir (which
-# setup_logging() would rotate). A change fails the run; a browser or the app
+# bookmark file under the real home, the real log dir (which setup_logging()
+# would rotate) and the real UI state cache with its backups. A change fails the run; a browser or the app
 # in use during the run can also cause one, so rerun before investigating.
 # ---------------------------------------------------------------------------
 
@@ -106,6 +106,10 @@ def _real_user_files() -> list:
                 pass  # e.g. no Firefox profile
     if os.path.isdir(_real_log_dir):
         paths.extend(Path(_real_log_dir).iterdir())
+    cache = os.path.join(_real_app_data_dir, app_info_cache_module.CACHE_FILENAME)
+    paths.append(cache)
+    paths.extend(f"{cache}.bak" + ("" if i == 1 else str(i))
+                 for i in range(1, app_info_cache_module.AppInfoCache.NUM_BACKUPS + 1))
     return [str(p) for p in paths]
 
 
@@ -154,9 +158,8 @@ def repoint_singleton_bindings(monkeypatch, attr_name, old_obj, new_obj) -> None
     reach a reference copied onto an instance attribute, or a module first
     imported during a test.
 
-    The app has no module-level singleton holding user state yet (`logger`
-    holds none); call this from isolated_singletons once one exists. It also
-    swaps classes, see isolated_network.
+    Used by isolated_singletons for `app_info_cache`; it also swaps
+    classes, see isolated_network.
     """
     for module in list(sys.modules.values()):
         try:
@@ -170,12 +173,15 @@ def repoint_singleton_bindings(monkeypatch, attr_name, old_obj, new_obj) -> None
 def isolated_singletons(tmp_path, monkeypatch):
     """Give each test its own empty home and app data dir, so anything that
     resolves user paths at call time (e.g. a default `PathManager()`) lands in
-    the test's tmp_path."""
+    the test's tmp_path, and its own empty `app_info_cache` stored there."""
     home = tmp_path / "home"
     home.mkdir()
     for name, value in _home_env(str(home)).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("BOOKMARKMANAGER_APP_DATA_DIR", str(tmp_path / "app_data"))
+    repoint_singleton_bindings(monkeypatch, "app_info_cache",
+                               app_info_cache_module.app_info_cache,
+                               app_info_cache_module.AppInfoCache())
     yield home
 
 

@@ -5,13 +5,14 @@ from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout,
                              QTreeWidget, QTreeWidgetItem, QMenu, QTabWidget,
                              QInputDialog, QGroupBox, QSpinBox, QDoubleSpinBox,
                              QCheckBox)
-from PySide6.QtCore import Qt, QModelIndex, QTimer, Signal
+from PySide6.QtCore import Qt, QByteArray, QModelIndex, QTimer, Signal
 from PySide6.QtGui import QStandardItemModel, QStandardItem, QIcon, QAction
 
 from models.bookmark_manager import BookmarkManager
 from models.browser_bookmarks import BrowserBookmarks
 from models.bookmark import Bookmark, BookmarkFolder
 from ui.cross_browser_tab import CrossBrowserTab
+from utils.app_info_cache import app_info_cache
 from utils.logger import logger
 from utils.translations import _
 from ui.network_tab import NetworkTab
@@ -24,6 +25,12 @@ import threading
 
 ## TODO add a way to access bookmarks from other computers on the same network or via HFS etc
 
+# app_info_cache keys.
+GEOMETRY_KEY = "main_window_geometry"
+TAB_KEY = "main_window_tab_index"
+CACHE_STORE_INTERVAL_MS = 60_000
+
+
 class MainWindow(QMainWindow):
     # Define a signal for status messages
     status_message = Signal(str, bool)  # message, is_error
@@ -32,6 +39,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(_("Bookmark Manager"))
         self.setGeometry(100, 100, 1200, 800)
+        self._restore_geometry()
         
         # Initialize app style
         self.app_style = AppStyle(theme="dark")
@@ -89,6 +97,16 @@ class MainWindow(QMainWindow):
         self.network_tab.bookmarks_imported.connect(self.bookmark_tab.show_current_browser)
         
         layout.addWidget(self.tab_widget)
+        index = app_info_cache.get(TAB_KEY, 0)
+        if isinstance(index, int) and 0 <= index < self.tab_widget.count():
+            self.tab_widget.setCurrentIndex(index)
+        self.tab_widget.currentChanged.connect(lambda i: app_info_cache.set(TAB_KEY, i))
+
+        # Selections are cached as they change; writing them out now and then
+        # keeps them if the app does not close normally.
+        self.cache_timer = QTimer(self)
+        self.cache_timer.timeout.connect(lambda: app_info_cache.store(only_if_changed=True))
+        self.cache_timer.start(CACHE_STORE_INTERVAL_MS)
         
         # The handler serves on its own loop thread until closeEvent stops it.
         self.network_thread = LoopThread("network-handler").start()
@@ -103,6 +121,20 @@ class MainWindow(QMainWindow):
         else:
             self.show_status(_("No bookmarks were loaded"), True)
         
+    def _restore_geometry(self):
+        """Qt moves a window restored off every current screen back onto one."""
+        stored = app_info_cache.get(GEOMETRY_KEY)
+        if isinstance(stored, str):
+            try:
+                self.restoreGeometry(QByteArray.fromBase64(stored.encode("ascii")))
+            except Exception as e:
+                logger.warning(_("Could not restore the window position: {0}").format(e))
+
+    def _store_ui_state(self):
+        self.cache_timer.stop()
+        app_info_cache.set(GEOMETRY_KEY, bytes(self.saveGeometry().toBase64()).decode("ascii"))
+        app_info_cache.store(only_if_changed=True)
+
     def _network_handler_ended(self, future):
         """Runs on the handler's thread when start() returns."""
         if not future.cancelled() and future.exception() is not None:
@@ -118,6 +150,7 @@ class MainWindow(QMainWindow):
             return
 
         logger.info(_("Main window closing, cleaning up resources"))
+        self._store_ui_state()
         self.network_tab.cleanup()
         
         if self.network_thread.is_alive():  # a second close finds it stopped

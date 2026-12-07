@@ -244,3 +244,34 @@ def test_share_all_sends_every_bookmark(qtbot, network_tab, monkeypatch):
 
     qtbot.waitUntil(lambda: bool(sent), timeout=2000)
     assert sorted(sent[0][0]) == ["Example", "Python Docs"]
+
+
+# --- Remembered settings -----------------------------------------------------------
+
+def test_network_settings_are_restored(qtbot, network_tab, chrome_manager, monkeypatch):
+    monkeypatch.setattr(network_tab, "_connect", lambda *a: None)
+    network_tab.host_input.setText(" 192.0.2.7 ")
+    network_tab.port_input.setText("9000")
+    network_tab.connect_manual()
+    network_tab.share_all_checkbox.setChecked(False)
+    network_tab.sync_checkbox.setChecked(False)
+
+    restarted = NetworkTab(NetworkHandler(), chrome_manager)
+    qtbot.addWidget(restarted)
+    try:
+        assert restarted.host_input.text() == "192.0.2.7"
+        assert restarted.port_input.text() == "9000"
+        assert not restarted.share_all_checkbox.isChecked()
+        assert not restarted.sync_checkbox.isChecked()
+    finally:
+        restarted.cleanup()
+
+
+def test_invalid_port_is_not_remembered(network_tab, monkeypatch):
+    from utils.app_info_cache import app_info_cache
+    network_tab.host_input.setText("192.0.2.7")
+    network_tab.port_input.setText("abc")
+
+    network_tab.connect_manual()  # the modal guard answers the warning
+
+    assert app_info_cache.get("network_port") is None

@@ -145,3 +145,29 @@ def test_browser_not_running_is_saved_without_asking(safari_cross_tab, safari_ma
 
     assert asked == []
     assert not instance.is_modified
+
+
+# --- Remembered settings --------------------------------------------------------
+
+def test_threshold_and_tab_are_restored(qtbot, safari_cross_tab, safari_manager):
+    safari_cross_tab.threshold_spin.setValue(0.5)
+    safari_cross_tab.tabs.setCurrentIndex(1)
+
+    restarted = CrossBrowserTab(safari_manager)
+    qtbot.addWidget(restarted)
+
+    assert restarted.threshold_spin.value() == pytest.approx(0.5)
+    assert restarted.tabs.currentIndex() == 1
+
+
+@pytest.mark.parametrize("stored", ["0.5", 5.0, True, None])
+def test_invalid_cached_threshold_uses_default(qtbot, safari_manager, stored):
+    from utils.app_info_cache import app_info_cache
+    app_info_cache.set("similarity_threshold", stored)
+    app_info_cache.set("cross_browser_tab_index", 7)
+
+    tab = CrossBrowserTab(safari_manager)
+    qtbot.addWidget(tab)
+
+    assert tab.threshold_spin.value() == pytest.approx(0.8)
+    assert tab.tabs.currentIndex() == 0
