@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
 "POT-Creation-Date: 2026-12-07 15:37-0500\n"
-"PO-Revision-Date: 2026-12-07 15:37-0500\n"
+"PO-Revision-Date: 2026-12-30 19:05-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: zh Team <<EMAIL>>\n"
 "Language: zh\n"
@@ -102,10 +102,6 @@ msgstr "发送消息失败: {0}"
 msgid "Failed to send bookmarks: {0}"
 msgstr "发送书签失败: {0}"
 
-#: models/network/network_client.py:174
-msgid "Failed to process queued message: {0}"
-msgstr "处理排队的消息失败: {0}"
-
 #: src/bookmarks_manager/models/network/network_client.py:137
 #: src/bookmarks_manager/models/network/network_client.py:209
 #: src/bookmarks_manager/models/network/network_handler.py:341
@@ -123,10 +119,6 @@ msgstr "会话令牌无效"
 #: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "意外的消息类型: {0}"
-
-#: models/network/network_client.py:210
-msgid "Failed to receive bookmarks: {0}"
-msgstr "获取书签失败: {0}"
 
 #: src/bookmarks_manager/models/network/network_client.py:259
 #: src/bookmarks_manager/models/network/network_client.py:267
@@ -220,7 +212,7 @@ msgstr "来自 {0} 的新连接"
 
 #: src/bookmarks_manager/models/network/network_handler.py:292
 msgid "Error handling message from {0}: {1}"
-msgstr "来自 {0} 的错误处理信息：{1}"
+msgstr "处理来自 {0} 的消息时出错：{1}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:296
 msgid "Connection closed by {0}"
@@ -365,10 +357,6 @@ msgstr "未选择浏览器"
 msgid "Bookmarks refreshed successfully"
 msgstr "书签刷新成功"
 
-#: ui/bookmark_tab.py:100
-msgid "Loading bookmarks for {0}..."
-msgstr "正在加载 {0} 的书签..."
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:143
 #: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
@@ -419,14 +407,6 @@ msgstr "标题:"
 #: src/bookmarks_manager/ui/bookmark_dialog.py:23
 msgid "URL:"
 msgstr "URL："
-
-#: ui/bookmark_tab.py:205 ui/bookmark_tab.py:237
-msgid "OK"
-msgstr "确定"
-
-#: ui/bookmark_tab.py:206 ui/bookmark_tab.py:238
-msgid "Cancel"
-msgstr "取消"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
@@ -540,10 +520,6 @@ msgstr "成功"
 msgid "Saved changes to {0} browsers"
 msgstr "已保存对 {0} 浏览器的更改"
 
-#: ui/cross_browser_tab.py:167
-msgid "No changes were saved to any browser"
-msgstr "未在任何浏览器中保存更改"
-
 #: src/bookmarks_manager/ui/cross_browser_tab.py:208
 #: src/bookmarks_manager/ui/network_tab.py:281
 #: src/bookmarks_manager/ui/network_tab.py:285
@@ -553,10 +529,6 @@ msgstr "未在任何浏览器中保存更改"
 #: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "警告"
-
-#: ui/cross_browser_tab.py:168
-msgid "No changes were saved"
-msgstr "未保存任何更改"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
@@ -624,10 +596,6 @@ msgstr "查找相似书签时出错：{0}"
 msgid "Opened: {0}"
 msgstr "已打开：{0}"
 
-#: ui/main_window.py:48
-msgid "Description:"
-msgstr "描述："
-
 #: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
 msgstr "书签管理器"
@@ -650,10 +618,6 @@ msgstr "网络"
 #: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "跨浏览器"
-
-#: ui/main_window.py:137
-msgid "Loading bookmarks..."
-msgstr "正在加载书签..."
 
 #: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
@@ -743,16 +707,6 @@ msgstr "请选择要连接的实例"
 msgid "No bookmarks to share"
 msgstr "没有可分享的书签"
 
-#: ui/network_tab.py:224
-msgid "All bookmarks shared successfully"
-msgstr "所有书签已成功共享"
-
-#: ui/network_tab.py:228
-msgid ""
-"Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
-"bookmarks."
-msgstr "尚未提供选中书签的共享。检查“{0}”以共享所有书签。"
-
 #: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
 msgstr "共享书签失败: {0}"
@@ -777,31 +731,11 @@ msgstr "同步书签失败: {0}"
 msgid "Failed to sync bookmarks"
 msgstr "书签同步失败"
 
-#: ui/network_tab.py:288
-msgid "Sync Complete"
-msgstr "同步完成"
-
-#: ui/network_tab.py:289
-msgid "Successfully synced {0} bookmarks with local collection"
-msgstr "已成功将 {0} 条书签同步至本地收藏"
-
 #: src/bookmarks_manager/ui/network_tab.py:371
 #: src/bookmarks_manager/ui/network_tab.py:378
 #: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "已接收书签"
-
-#: ui/network_tab.py:295
-msgid "Received {0} bookmarks from remote instance"
-msgstr "已接收来自远程实例的{0}个书签"
-
-#: ui/network_tab.py:299
-msgid "Failed to process received bookmarks: {0}"
-msgstr "处理接收的书签失败: {0}"
-
-#: ui/network_tab.py:300
-msgid "Failed to process received bookmarks"
-msgstr "处理接收的书签失败"
 
 #: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
@@ -814,10 +748,6 @@ msgstr "连接已断开"
 #: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "与远程实例的连接已丢失"
-
-#: ui/network_tab.py:339
-msgid "Error during browser cleanup: {0}"
-msgstr "浏览器清理时出错: {0}"
 
 #: lib/translations.py:45
 msgid "Switched locale to: {0}"

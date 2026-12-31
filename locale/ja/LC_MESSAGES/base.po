@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
 "POT-Creation-Date: 2026-12-07 15:37-0500\n"
-"PO-Revision-Date: 2026-12-07 15:37-0500\n"
+"PO-Revision-Date: 2026-12-30 19:05-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: ja Team <<EMAIL>>\n"
 "Language: ja\n"
@@ -102,10 +102,6 @@ msgstr "メッセージの送信に失敗しました: {0}"
 msgid "Failed to send bookmarks: {0}"
 msgstr "ブックマークの送信に失敗しました: {0}"
 
-#: models/network/network_client.py:174
-msgid "Failed to process queued message: {0}"
-msgstr "キューに入れたメッセージの処理に失敗しました: {0}"
-
 #: src/bookmarks_manager/models/network/network_client.py:137
 #: src/bookmarks_manager/models/network/network_client.py:209
 #: src/bookmarks_manager/models/network/network_handler.py:341
@@ -123,10 +119,6 @@ msgstr "無効なセッショントークン"
 #: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "予期しないメッセージタイプ: {0}"
-
-#: models/network/network_client.py:210
-msgid "Failed to receive bookmarks: {0}"
-msgstr "ブックマークの受信に失敗しました: {0}"
 
 #: src/bookmarks_manager/models/network/network_client.py:259
 #: src/bookmarks_manager/models/network/network_client.py:267
@@ -220,7 +212,7 @@ msgstr "{0} からの新しい接続"
 
 #: src/bookmarks_manager/models/network/network_handler.py:292
 msgid "Error handling message from {0}: {1}"
-msgstr "エラー処理メッセージ（{0}）：{1}"
+msgstr "{0} からのメッセージの処理エラー: {1}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:296
 msgid "Connection closed by {0}"
@@ -365,10 +357,6 @@ msgstr "ブラウザが選択されていません"
 msgid "Bookmarks refreshed successfully"
 msgstr "ブックマークが正常に更新されました"
 
-#: ui/bookmark_tab.py:100
-msgid "Loading bookmarks for {0}..."
-msgstr "{0} のブックマークを読み込み中..."
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:143
 #: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
@@ -420,14 +408,6 @@ msgstr "タイトル:"
 msgid "URL:"
 msgstr "URL："
 
-#: ui/bookmark_tab.py:205 ui/bookmark_tab.py:237
-msgid "OK"
-msgstr "OK"
-
-#: ui/bookmark_tab.py:206 ui/bookmark_tab.py:238
-msgid "Cancel"
-msgstr "キャンセル"
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
 msgstr "ブックマークが正常に更新されました"
@@ -448,7 +428,7 @@ msgstr "ブックマークの追加に失敗しました - 欠落したフィー
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:385
 msgid "Enter folder name:"
-msgstr "フォルダ名を入力してください:"
+msgstr "フォルダー名を入力してください:"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:470
 #: tests/ui/test_bookmark_tab.py:96 tests/ui/test_bookmark_tab.py:107
@@ -538,11 +518,7 @@ msgstr "成功"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:210
 msgid "Saved changes to {0} browsers"
-msgstr "「{0}」ブラウザーへの変更を保存しました"
-
-#: ui/cross_browser_tab.py:167
-msgid "No changes were saved to any browser"
-msgstr "どのブラウザにも変更は保存されませんでした"
+msgstr "{0}件のブラウザへの変更を保存しました"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:208
 #: src/bookmarks_manager/ui/network_tab.py:281
@@ -553,10 +529,6 @@ msgstr "どのブラウザにも変更は保存されませんでした"
 #: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "警告"
-
-#: ui/cross_browser_tab.py:168
-msgid "No changes were saved"
-msgstr "変更は保存されませんでした"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
@@ -624,10 +596,6 @@ msgstr "類似したブックマークの検索エラー: {0}"
 msgid "Opened: {0}"
 msgstr "開いた：{0}"
 
-#: ui/main_window.py:48
-msgid "Description:"
-msgstr "説明："
-
 #: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
 msgstr "ブックマークマネージャー"
@@ -650,10 +618,6 @@ msgstr "ネットワーク"
 #: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "クロスブラウザ"
-
-#: ui/main_window.py:137
-msgid "Loading bookmarks..."
-msgstr "ブックマークを読み込み中..."
 
 #: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
@@ -743,16 +707,6 @@ msgstr "接続するインスタンスを選択してください"
 msgid "No bookmarks to share"
 msgstr "共有できるブックマークがありません"
 
-#: ui/network_tab.py:224
-msgid "All bookmarks shared successfully"
-msgstr "すべてのブックマークが正常に共有されました"
-
-#: ui/network_tab.py:228
-msgid ""
-"Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
-"bookmarks."
-msgstr "選択したブックマークの共有はまだ利用できません。すべてのブックマークを共有するには「{0}」を確認してください。"
-
 #: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
 msgstr "ブックマークの共有に失敗しました: {0}"
@@ -777,31 +731,11 @@ msgstr "ブックマークの同期に失敗しました: {0}"
 msgid "Failed to sync bookmarks"
 msgstr "ブックマークの同期に失敗しました"
 
-#: ui/network_tab.py:288
-msgid "Sync Complete"
-msgstr "同期完了"
-
-#: ui/network_tab.py:289
-msgid "Successfully synced {0} bookmarks with local collection"
-msgstr "ローカルコレクションに{0}件のブックマークを正常に同期しました"
-
 #: src/bookmarks_manager/ui/network_tab.py:371
 #: src/bookmarks_manager/ui/network_tab.py:378
 #: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "ブックマーク受信"
-
-#: ui/network_tab.py:295
-msgid "Received {0} bookmarks from remote instance"
-msgstr "リモートインスタンスから{0}件のブックマークを受信"
-
-#: ui/network_tab.py:299
-msgid "Failed to process received bookmarks: {0}"
-msgstr "受信したブックマークの処理に失敗しました: {0}"
-
-#: ui/network_tab.py:300
-msgid "Failed to process received bookmarks"
-msgstr "受信したブックマークの処理に失敗しました"
 
 #: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
@@ -814,10 +748,6 @@ msgstr "接続が切れました"
 #: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "リモートインスタンスへの接続が失われました"
-
-#: ui/network_tab.py:339
-msgid "Error during browser cleanup: {0}"
-msgstr "ブラウザのクリーンアップ中にエラーが発生しました: {0}"
 
 #: lib/translations.py:45
 msgid "Switched locale to: {0}"

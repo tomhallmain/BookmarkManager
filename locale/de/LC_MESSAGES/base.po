@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
 "POT-Creation-Date: 2026-12-07 15:37-0500\n"
-"PO-Revision-Date: 2026-12-07 15:37-0500\n"
+"PO-Revision-Date: 2026-12-30 19:05-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: de Team <<EMAIL>>\n"
 "Language: de\n"
@@ -102,10 +102,6 @@ msgstr "Nachricht senden fehlgeschlagen: {0}"
 msgid "Failed to send bookmarks: {0}"
 msgstr "Senden der Lesezeichen fehlgeschlagen: {0}"
 
-#: models/network/network_client.py:174
-msgid "Failed to process queued message: {0}"
-msgstr "Fehler beim Verarbeiten der wartenden Nachricht: {0}"
-
 #: src/bookmarks_manager/models/network/network_client.py:137
 #: src/bookmarks_manager/models/network/network_client.py:209
 #: src/bookmarks_manager/models/network/network_handler.py:341
@@ -123,10 +119,6 @@ msgstr "Ungültiges Sitzungstoken"
 #: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "Unerwarteter Nachrichtentyp: {0}"
-
-#: models/network/network_client.py:210
-msgid "Failed to receive bookmarks: {0}"
-msgstr "Abruf der Lesezeichen fehlgeschlagen: {0}"
 
 #: src/bookmarks_manager/models/network/network_client.py:259
 #: src/bookmarks_manager/models/network/network_client.py:267
@@ -269,7 +261,7 @@ msgstr "Rate-Limit für {0} überschritten"
 
 #: src/bookmarks_manager/models/network/network_handler.py:534
 msgid "Suspicious message size from {0}: {1} bytes"
-msgstr "Verdächtige Nachrichten‑Größe von {0}: {1} Byte"
+msgstr "Verdächtige Nachrichtengröße von {0}: {1} Byte"
 
 #: src/bookmarks_manager/models/network/service_browser.py:55
 msgid "Error adding service {0}: {1}"
@@ -366,10 +358,6 @@ msgstr "Kein Browser ausgewählt"
 msgid "Bookmarks refreshed successfully"
 msgstr "Lesezeichen erfolgreich aktualisiert"
 
-#: ui/bookmark_tab.py:100
-msgid "Loading bookmarks for {0}..."
-msgstr "Lade Lesezeichen für {0}..."
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:143
 #: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
@@ -420,14 +408,6 @@ msgstr "Titel:"
 #: src/bookmarks_manager/ui/bookmark_dialog.py:23
 msgid "URL:"
 msgstr "URL:"
-
-#: ui/bookmark_tab.py:205 ui/bookmark_tab.py:237
-msgid "OK"
-msgstr "OK"
-
-#: ui/bookmark_tab.py:206 ui/bookmark_tab.py:238
-msgid "Cancel"
-msgstr "Abbrechen"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
@@ -541,10 +521,6 @@ msgstr "Erfolg"
 msgid "Saved changes to {0} browsers"
 msgstr "Änderungen für {0} Browser gespeichert"
 
-#: ui/cross_browser_tab.py:167
-msgid "No changes were saved to any browser"
-msgstr "Keine Änderungen wurden in irgendeinem Browser gespeichert"
-
 #: src/bookmarks_manager/ui/cross_browser_tab.py:208
 #: src/bookmarks_manager/ui/network_tab.py:281
 #: src/bookmarks_manager/ui/network_tab.py:285
@@ -554,10 +530,6 @@ msgstr "Keine Änderungen wurden in irgendeinem Browser gespeichert"
 #: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "Warnung"
-
-#: ui/cross_browser_tab.py:168
-msgid "No changes were saved"
-msgstr "Keine Änderungen wurden gespeichert"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
@@ -625,10 +597,6 @@ msgstr "Fehler beim Suchen ähnlicher Lesezeichen: {0}"
 msgid "Opened: {0}"
 msgstr "Geöffnet: {0}"
 
-#: ui/main_window.py:48
-msgid "Description:"
-msgstr "Beschreibung:"
-
 #: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
 msgstr "Lesezeichen-Manager"
@@ -651,10 +619,6 @@ msgstr "Netzwerk"
 #: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "Browser‑übergreifend"
-
-#: ui/main_window.py:137
-msgid "Loading bookmarks..."
-msgstr "Lade Lesezeichen..."
 
 #: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
@@ -744,18 +708,6 @@ msgstr "Bitte wählen Sie eine Instanz zum Verbinden aus"
 msgid "No bookmarks to share"
 msgstr "Keine Lesezeichen zum Teilen"
 
-#: ui/network_tab.py:224
-msgid "All bookmarks shared successfully"
-msgstr "Alle Lesezeichen wurden erfolgreich geteilt"
-
-#: ui/network_tab.py:228
-msgid ""
-"Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
-"bookmarks."
-msgstr ""
-"Das Teilen ausgewählter Lesezeichen ist noch nicht verfügbar. Überprüfen Sie"
-" „{0}“, um alle Lesezeichen zu teilen."
-
 #: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
 msgstr "Freigabe der Lesezeichen fehlgeschlagen: {0}"
@@ -780,31 +732,11 @@ msgstr "Synchronisierung der Lesezeichen fehlgeschlagen: {0}"
 msgid "Failed to sync bookmarks"
 msgstr "Synchronisierung der Lesezeichen fehlgeschlagen"
 
-#: ui/network_tab.py:288
-msgid "Sync Complete"
-msgstr "Synchronisierung abgeschlossen"
-
-#: ui/network_tab.py:289
-msgid "Successfully synced {0} bookmarks with local collection"
-msgstr "Erfolgreich {0} Lesezeichen mit lokaler Sammlung synchronisiert"
-
 #: src/bookmarks_manager/ui/network_tab.py:371
 #: src/bookmarks_manager/ui/network_tab.py:378
 #: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "Lesezeichen erhalten"
-
-#: ui/network_tab.py:295
-msgid "Received {0} bookmarks from remote instance"
-msgstr "Empfangen {0} Lesezeichen von Remote‑Instanz"
-
-#: ui/network_tab.py:299
-msgid "Failed to process received bookmarks: {0}"
-msgstr "Verarbeiten der empfangenen Lesezeichen fehlgeschlagen: {0}"
-
-#: ui/network_tab.py:300
-msgid "Failed to process received bookmarks"
-msgstr "Fehler bei der Verarbeitung empfangener Lesezeichen"
 
 #: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
@@ -817,10 +749,6 @@ msgstr "Verbindung verloren"
 #: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "Die Verbindung zur entfernten Instanz wurde unterbrochen"
-
-#: ui/network_tab.py:339
-msgid "Error during browser cleanup: {0}"
-msgstr "Fehler bei der Browser-Bereinigung: {0}"
 
 #: lib/translations.py:45
 msgid "Switched locale to: {0}"
@@ -997,13 +925,18 @@ msgstr "In Ordner verschieben..."
 msgid ""
 "Not saved: {0} is running. Close it, then use Save All Changes in the Cross-"
 "Browser tab."
-msgstr "Nicht gespeichert: {0} läuft. Beenden Sie den Browser und verwenden Sie dann „Alle Änderungen speichern“ im Reiter „Browser‑übergreifend“."
+msgstr ""
+"Nicht gespeichert: {0} läuft. Beenden Sie den Browser und verwenden Sie dann"
+" „Alle Änderungen speichern“ im Reiter „Browser‑übergreifend“."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:347
 msgid ""
 "Failed to save bookmarks for {0}. The change is kept; use Save All Changes "
 "in the Cross-Browser tab to try again."
-msgstr "Lesezeichen für {0} konnten nicht gespeichert werden. Die Änderung bleibt erhalten; mit „Alle Änderungen speichern“ im Reiter „Browser‑übergreifend“ können Sie es erneut versuchen."
+msgstr ""
+"Lesezeichen für {0} konnten nicht gespeichert werden. Die Änderung bleibt "
+"erhalten; mit „Alle Änderungen speichern“ im Reiter „Browser‑übergreifend“ "
+"können Sie es erneut versuchen."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:349
 msgid "Failed to save bookmarks for {0}"
@@ -1039,7 +972,9 @@ msgstr "{0} Einträge verschieben"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:436
 msgid "Nothing was moved: the items are already there or cannot be moved"
-msgstr "Nichts verschoben: Die Einträge sind bereits dort oder können nicht verschoben werden"
+msgstr ""
+"Nichts verschoben: Die Einträge sind bereits dort oder können nicht "
+"verschoben werden"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:444
 #: tests/ui/test_bookmark_tab.py:488
@@ -1068,7 +1003,7 @@ msgstr "Es gibt keine ungespeicherten Änderungen"
 #: src/bookmarks_manager/ui/cross_browser_tab.py:203
 #: tests/ui/test_cross_browser_tab.py:79
 msgid "Failed to save changes to: {0}"
-msgstr "Änderungen konnten nicht gespeichert werden für: {0}"
+msgstr "Änderungen für {0} konnten nicht gespeichert werden"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:205
 #: tests/ui/test_cross_browser_tab.py:116
@@ -1133,18 +1068,22 @@ msgstr "{0} Lesezeichen geteilt"
 
 #: src/bookmarks_manager/ui/network_tab.py:367
 msgid "another instance"
-msgstr "Gegenstelle"
+msgstr "andere Instanz"
 
 #: src/bookmarks_manager/ui/network_tab.py:372
 msgid ""
 "Received {0} bookmarks from {1}, but the selected browser cannot store them."
-msgstr "{0} Lesezeichen von {1} empfangen, aber der ausgewählte Browser kann sie nicht speichern."
+msgstr ""
+"{0} Lesezeichen von {1} empfangen, aber der ausgewählte Browser kann sie "
+"nicht speichern."
 
 #: src/bookmarks_manager/ui/network_tab.py:379
 msgid ""
 "{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL is already"
 " there are skipped."
-msgstr "{0} hat {1} Lesezeichen gesendet. In {2} importieren? Lesezeichen, deren URL dort schon vorhanden ist, werden übersprungen."
+msgstr ""
+"{0} hat {1} Lesezeichen gesendet. In {2} importieren? Lesezeichen, deren URL"
+" dort schon vorhanden ist, werden übersprungen."
 
 #: src/bookmarks_manager/ui/network_tab.py:386
 #: tests/ui/test_network_tab.py:118
@@ -1161,7 +1100,9 @@ msgstr "{0} Lesezeichen in den Ordner „{1}“ importiert"
 
 #: src/bookmarks_manager/ui/network_tab.py:401
 msgid "(not saved yet; use Save All Changes in the Cross-Browser tab)"
-msgstr "(noch nicht gespeichert; verwenden Sie „Alle Änderungen speichern“ im Reiter „Browser‑übergreifend“)"
+msgstr ""
+"(noch nicht gespeichert; verwenden Sie „Alle Änderungen speichern“ im Reiter"
+" „Browser‑übergreifend“)"
 
 #: src/bookmarks_manager/ui/network_tab.py:420
 msgid "Bookmark Request"

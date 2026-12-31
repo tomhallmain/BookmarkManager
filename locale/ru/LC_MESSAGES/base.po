@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
 "POT-Creation-Date: 2026-12-07 15:37-0500\n"
-"PO-Revision-Date: 2026-12-07 15:37-0500\n"
+"PO-Revision-Date: 2026-12-30 19:05-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: ru Team <<EMAIL>>\n"
 "Language: ru\n"
@@ -102,10 +102,6 @@ msgstr "Не удалось отправить сообщение: {0}"
 msgid "Failed to send bookmarks: {0}"
 msgstr "Не удалось отправить закладки: {0}"
 
-#: models/network/network_client.py:174
-msgid "Failed to process queued message: {0}"
-msgstr "Не удалось обработать сообщение в очереди: {0}"
-
 #: src/bookmarks_manager/models/network/network_client.py:137
 #: src/bookmarks_manager/models/network/network_client.py:209
 #: src/bookmarks_manager/models/network/network_handler.py:341
@@ -123,10 +119,6 @@ msgstr "Недействительный токен сеанса"
 #: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "Неожиданный тип сообщения: {0}"
-
-#: models/network/network_client.py:210
-msgid "Failed to receive bookmarks: {0}"
-msgstr "Не удалось получить закладки: {0}"
 
 #: src/bookmarks_manager/models/network/network_client.py:259
 #: src/bookmarks_manager/models/network/network_client.py:267
@@ -220,7 +212,7 @@ msgstr "Новое соединение от {0}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:292
 msgid "Error handling message from {0}: {1}"
-msgstr "Сообщение об ошибке от {0}: {1}"
+msgstr "Ошибка при обработке сообщения от {0}: {1}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:296
 msgid "Connection closed by {0}"
@@ -365,10 +357,6 @@ msgstr "Браузер не выбран"
 msgid "Bookmarks refreshed successfully"
 msgstr "Закладки успешно обновлены"
 
-#: ui/bookmark_tab.py:100
-msgid "Loading bookmarks for {0}..."
-msgstr "Загрузка закладок для {0}..."
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:143
 #: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
@@ -419,14 +407,6 @@ msgstr "Заголовок:"
 #: src/bookmarks_manager/ui/bookmark_dialog.py:23
 msgid "URL:"
 msgstr "URL:"
-
-#: ui/bookmark_tab.py:205 ui/bookmark_tab.py:237
-msgid "OK"
-msgstr "ОК"
-
-#: ui/bookmark_tab.py:206 ui/bookmark_tab.py:238
-msgid "Cancel"
-msgstr "Отмена"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
@@ -540,10 +520,6 @@ msgstr "Успех"
 msgid "Saved changes to {0} browsers"
 msgstr "Изменения для {0} браузеров сохранены"
 
-#: ui/cross_browser_tab.py:167
-msgid "No changes were saved to any browser"
-msgstr "Изменения не были сохранены ни в одном браузере"
-
 #: src/bookmarks_manager/ui/cross_browser_tab.py:208
 #: src/bookmarks_manager/ui/network_tab.py:281
 #: src/bookmarks_manager/ui/network_tab.py:285
@@ -553,10 +529,6 @@ msgstr "Изменения не были сохранены ни в одном �
 #: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "Предупреждение"
-
-#: ui/cross_browser_tab.py:168
-msgid "No changes were saved"
-msgstr "Изменения не были сохранены"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
@@ -601,7 +573,7 @@ msgstr "Точный"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:284
 msgid "Word Match"
-msgstr "Сопоставить"
+msgstr "Совпадение по словам"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:286
 msgid "Substring"
@@ -623,10 +595,6 @@ msgstr "Ошибка при поиске похожих закладок: {0}"
 #: src/bookmarks_manager/ui/cross_browser_tab.py:342
 msgid "Opened: {0}"
 msgstr "Открыто: {0}"
-
-#: ui/main_window.py:48
-msgid "Description:"
-msgstr "Описание:"
 
 #: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
@@ -650,10 +618,6 @@ msgstr "Сеть"
 #: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "Кросс‑браузерный"
-
-#: ui/main_window.py:137
-msgid "Loading bookmarks..."
-msgstr "Загрузка закладок..."
 
 #: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
@@ -743,18 +707,6 @@ msgstr "Пожалуйста, выберите экземпляр для под�
 msgid "No bookmarks to share"
 msgstr "Нет закладок для обмена"
 
-#: ui/network_tab.py:224
-msgid "All bookmarks shared successfully"
-msgstr "Все закладки успешно расшарены"
-
-#: ui/network_tab.py:228
-msgid ""
-"Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
-"bookmarks."
-msgstr ""
-"Поделиться выбранными закладками пока недоступно. Проверьте «{0}», чтобы "
-"поделиться всеми закладками."
-
 #: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
 msgstr "Не удалось поделиться закладками: {0}"
@@ -779,31 +731,11 @@ msgstr "Не удалось синхронизировать закладки: {
 msgid "Failed to sync bookmarks"
 msgstr "Не удалось синхронизировать закладки"
 
-#: ui/network_tab.py:288
-msgid "Sync Complete"
-msgstr "Синхронизация завершена"
-
-#: ui/network_tab.py:289
-msgid "Successfully synced {0} bookmarks with local collection"
-msgstr "Успешно синхронизировано {0} закладок с локальной коллекцией"
-
 #: src/bookmarks_manager/ui/network_tab.py:371
 #: src/bookmarks_manager/ui/network_tab.py:378
 #: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "Полученные закладки"
-
-#: ui/network_tab.py:295
-msgid "Received {0} bookmarks from remote instance"
-msgstr "Получено {0} закладок из удалённого экземпляра"
-
-#: ui/network_tab.py:299
-msgid "Failed to process received bookmarks: {0}"
-msgstr "Не удалось обработать полученные закладки: {0}"
-
-#: ui/network_tab.py:300
-msgid "Failed to process received bookmarks"
-msgstr "Не удалось обработать полученные закладки"
 
 #: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
@@ -816,10 +748,6 @@ msgstr "Соединение потеряно"
 #: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "Соединение с удалённым экземпляром было потеряно"
-
-#: ui/network_tab.py:339
-msgid "Error during browser cleanup: {0}"
-msgstr "Ошибка при очистке браузера: {0}"
 
 #: lib/translations.py:45
 msgid "Switched locale to: {0}"
@@ -996,13 +924,18 @@ msgstr "Переместить в папку..."
 msgid ""
 "Not saved: {0} is running. Close it, then use Save All Changes in the Cross-"
 "Browser tab."
-msgstr "Не сохранено: {0} запущен. Закройте его, затем используйте «Сохранить все изменения» на вкладке «Кросс‑браузерный»."
+msgstr ""
+"Не сохранено: {0} запущен. Закройте его, затем используйте «Сохранить все "
+"изменения» на вкладке «Кросс‑браузерный»."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:347
 msgid ""
 "Failed to save bookmarks for {0}. The change is kept; use Save All Changes "
 "in the Cross-Browser tab to try again."
-msgstr "Не удалось сохранить закладки для {0}. Изменение сохранено в памяти; чтобы повторить попытку, используйте «Сохранить все изменения» на вкладке «Кросс‑браузерный»."
+msgstr ""
+"Не удалось сохранить закладки для {0}. Изменение сохранено в памяти; чтобы "
+"повторить попытку, используйте «Сохранить все изменения» на вкладке "
+"«Кросс‑браузерный»."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:349
 msgid "Failed to save bookmarks for {0}"
@@ -1137,13 +1070,16 @@ msgstr "другой экземпляр"
 #: src/bookmarks_manager/ui/network_tab.py:372
 msgid ""
 "Received {0} bookmarks from {1}, but the selected browser cannot store them."
-msgstr "Получено закладок: {0} от {1}, но выбранный браузер не может их сохранить."
+msgstr ""
+"Получено закладок: {0} от {1}, но выбранный браузер не может их сохранить."
 
 #: src/bookmarks_manager/ui/network_tab.py:379
 msgid ""
 "{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL is already"
 " there are skipped."
-msgstr "{0} отправил закладки ({1}). Импортировать их в {2}? Закладки с уже имеющимися там URL будут пропущены."
+msgstr ""
+"{0} отправил закладки ({1}). Импортировать их в {2}? Закладки с уже "
+"имеющимися там URL будут пропущены."
 
 #: src/bookmarks_manager/ui/network_tab.py:386
 #: tests/ui/test_network_tab.py:118
@@ -1160,7 +1096,9 @@ msgstr "Импортировано закладок: {0} в папку «{1}»"
 
 #: src/bookmarks_manager/ui/network_tab.py:401
 msgid "(not saved yet; use Save All Changes in the Cross-Browser tab)"
-msgstr "(ещё не сохранено; используйте «Сохранить все изменения» на вкладке «Кросс‑браузерный»)"
+msgstr ""
+"(ещё не сохранено; используйте «Сохранить все изменения» на вкладке "
+"«Кросс‑браузерный»)"
 
 #: src/bookmarks_manager/ui/network_tab.py:420
 msgid "Bookmark Request"

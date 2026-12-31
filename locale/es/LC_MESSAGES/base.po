@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
 "POT-Creation-Date: 2026-12-07 15:37-0500\n"
-"PO-Revision-Date: 2026-12-07 15:37-0500\n"
+"PO-Revision-Date: 2026-12-30 19:05-0500\n"
 "Last-Translator: Translator Name <translator@example.com>\n"
 "Language-Team: es Team <<EMAIL>>\n"
 "Language: es\n"
@@ -102,10 +102,6 @@ msgstr "Error al enviar el mensaje: {0}"
 msgid "Failed to send bookmarks: {0}"
 msgstr "Error al enviar marcadores: {0}"
 
-#: models/network/network_client.py:174
-msgid "Failed to process queued message: {0}"
-msgstr "Error al procesar el mensaje en cola: {0}"
-
 #: src/bookmarks_manager/models/network/network_client.py:137
 #: src/bookmarks_manager/models/network/network_client.py:209
 #: src/bookmarks_manager/models/network/network_handler.py:341
@@ -123,10 +119,6 @@ msgstr "Token de sesión no válido"
 #: src/bookmarks_manager/models/network/network_client.py:132
 msgid "Unexpected message type: {0}"
 msgstr "Tipo de mensaje inesperado: {0}"
-
-#: models/network/network_client.py:210
-msgid "Failed to receive bookmarks: {0}"
-msgstr "Error al recibir marcadores: {0}"
 
 #: src/bookmarks_manager/models/network/network_client.py:259
 #: src/bookmarks_manager/models/network/network_client.py:267
@@ -220,7 +212,7 @@ msgstr "Nueva conexión de {0}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:292
 msgid "Error handling message from {0}: {1}"
-msgstr "Mensaje de error de {0}: {1}"
+msgstr "Error al procesar el mensaje de {0}: {1}"
 
 #: src/bookmarks_manager/models/network/network_handler.py:296
 msgid "Connection closed by {0}"
@@ -365,10 +357,6 @@ msgstr "Navegador no seleccionado"
 msgid "Bookmarks refreshed successfully"
 msgstr "Marcadores actualizados correctamente"
 
-#: ui/bookmark_tab.py:100
-msgid "Loading bookmarks for {0}..."
-msgstr "Cargando marcadores para {0}..."
-
 #: src/bookmarks_manager/ui/bookmark_tab.py:143
 #: tests/ui/test_bookmark_tab.py:42
 msgid "Loaded bookmarks from {0}"
@@ -419,14 +407,6 @@ msgstr "Título:"
 #: src/bookmarks_manager/ui/bookmark_dialog.py:23
 msgid "URL:"
 msgstr "URL:"
-
-#: ui/bookmark_tab.py:205 ui/bookmark_tab.py:237
-msgid "OK"
-msgstr "OK"
-
-#: ui/bookmark_tab.py:206 ui/bookmark_tab.py:238
-msgid "Cancel"
-msgstr "Cancelar"
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:366
 msgid "Bookmark updated successfully"
@@ -540,10 +520,6 @@ msgstr "Éxito"
 msgid "Saved changes to {0} browsers"
 msgstr "Cambios guardados en {0} navegadores"
 
-#: ui/cross_browser_tab.py:167
-msgid "No changes were saved to any browser"
-msgstr "No se guardaron cambios en ningún navegador"
-
 #: src/bookmarks_manager/ui/cross_browser_tab.py:208
 #: src/bookmarks_manager/ui/network_tab.py:281
 #: src/bookmarks_manager/ui/network_tab.py:285
@@ -553,10 +529,6 @@ msgstr "No se guardaron cambios en ningún navegador"
 #: src/bookmarks_manager/ui/network_tab.py:340
 msgid "Warning"
 msgstr "Advertencia"
-
-#: ui/cross_browser_tab.py:168
-msgid "No changes were saved"
-msgstr "No se guardaron cambios"
 
 #: src/bookmarks_manager/ui/cross_browser_tab.py:221
 msgid "Searching for: {0}"
@@ -624,10 +596,6 @@ msgstr "Error al buscar marcadores similares: {0}"
 msgid "Opened: {0}"
 msgstr "Abierto: {0}"
 
-#: ui/main_window.py:48
-msgid "Description:"
-msgstr "Descripción:"
-
 #: src/bookmarks_manager/ui/main_window.py:40
 msgid "Bookmark Manager"
 msgstr "Gestor de marcadores"
@@ -650,10 +618,6 @@ msgstr "Red"
 #: src/bookmarks_manager/ui/main_window.py:90
 msgid "Cross-Browser"
 msgstr "Multinavegador"
-
-#: ui/main_window.py:137
-msgid "Loading bookmarks..."
-msgstr "Cargando marcadores..."
 
 #: src/bookmarks_manager/ui/main_window.py:142
 msgid "Error in network handler: {0}"
@@ -681,7 +645,7 @@ msgstr "Conexión manual"
 
 #: src/bookmarks_manager/ui/network_tab.py:117
 msgid "Enter IP address or hostname"
-msgstr "Introduzca la dirección IP o el nombre de host"
+msgstr "Introduce la dirección IP o el nombre de host"
 
 #: src/bookmarks_manager/ui/network_tab.py:119
 msgid "Port (default: {0})"
@@ -693,7 +657,7 @@ msgstr "Conectar"
 
 #: src/bookmarks_manager/ui/network_tab.py:126
 msgid "Host:"
-msgstr "Anfitrión:"
+msgstr "Host:"
 
 #: src/bookmarks_manager/ui/network_tab.py:128
 msgid "Port:"
@@ -725,7 +689,7 @@ msgstr "Sincronizar marcadores"
 
 #: src/bookmarks_manager/ui/network_tab.py:228
 msgid "Please enter a host address"
-msgstr "Introduzca una dirección de host"
+msgstr "Introduce una dirección de host"
 
 #: src/bookmarks_manager/ui/network_tab.py:258
 msgid "Connection Error"
@@ -737,23 +701,11 @@ msgstr "Conexión fallida"
 
 #: src/bookmarks_manager/ui/network_tab.py:246
 msgid "Please select an instance to connect to"
-msgstr "Por favor, seleccione una instancia para conectarse"
+msgstr "Por favor, selecciona una instancia para conectarte"
 
 #: src/bookmarks_manager/ui/network_tab.py:285
 msgid "No bookmarks to share"
 msgstr "No hay marcadores para compartir"
-
-#: ui/network_tab.py:224
-msgid "All bookmarks shared successfully"
-msgstr "Todos los marcadores se han compartido correctamente"
-
-#: ui/network_tab.py:228
-msgid ""
-"Sharing selected bookmarks is not available yet. Check \"{0}\" to share all "
-"bookmarks."
-msgstr ""
-"Compartir marcadores seleccionados aún no está disponible. Consulte \"{0}\" "
-"para compartir todos los marcadores."
 
 #: src/bookmarks_manager/ui/network_tab.py:328
 msgid "Failed to share bookmarks: {0}"
@@ -779,31 +731,11 @@ msgstr "Error al sincronizar los marcadores: {0}"
 msgid "Failed to sync bookmarks"
 msgstr "Error al sincronizar los marcadores"
 
-#: ui/network_tab.py:288
-msgid "Sync Complete"
-msgstr "Sincronización completa"
-
-#: ui/network_tab.py:289
-msgid "Successfully synced {0} bookmarks with local collection"
-msgstr "Se sincronizaron correctamente {0} marcadores con la colección local"
-
 #: src/bookmarks_manager/ui/network_tab.py:371
 #: src/bookmarks_manager/ui/network_tab.py:378
 #: src/bookmarks_manager/ui/network_tab.py:389
 msgid "Bookmarks Received"
 msgstr "Marcadores recibidos"
-
-#: ui/network_tab.py:295
-msgid "Received {0} bookmarks from remote instance"
-msgstr "Recibidos {0} marcadores de la instancia remota"
-
-#: ui/network_tab.py:299
-msgid "Failed to process received bookmarks: {0}"
-msgstr "No se pudo procesar los marcadores recibidos: {0}"
-
-#: ui/network_tab.py:300
-msgid "Failed to process received bookmarks"
-msgstr "Error al procesar los marcadores recibidos"
 
 #: src/bookmarks_manager/ui/network_tab.py:432
 msgid "Connection lost"
@@ -816,10 +748,6 @@ msgstr "Conexión perdida"
 #: src/bookmarks_manager/ui/network_tab.py:436
 msgid "The connection to the remote instance was lost"
 msgstr "Se perdió la conexión con la instancia remota"
-
-#: ui/network_tab.py:339
-msgid "Error during browser cleanup: {0}"
-msgstr "Error durante la limpieza del navegador: {0}"
 
 #: lib/translations.py:45
 msgid "Switched locale to: {0}"
@@ -941,7 +869,8 @@ msgstr "Estructura de caché inesperada"
 
 #: src/bookmarks_manager/persistence/app_info_cache.py:100
 msgid "No cache file found at {0}, creating new cache"
-msgstr "No se encontró ningún archivo de caché en {0}; se crea una caché nueva"
+msgstr ""
+"No se encontró ningún archivo de caché en {0}; se crea una caché nueva"
 
 #: src/bookmarks_manager/persistence/app_info_cache.py:108
 msgid "Failed to load cache from {0}: {1}"
@@ -996,13 +925,18 @@ msgstr "Mover a una carpeta..."
 msgid ""
 "Not saved: {0} is running. Close it, then use Save All Changes in the Cross-"
 "Browser tab."
-msgstr "No guardado: {0} se está ejecutando. Ciérralo y usa después «Guardar todos los cambios» en la pestaña «Multinavegador»."
+msgstr ""
+"No guardado: {0} se está ejecutando. Ciérralo y usa después «Guardar todos "
+"los cambios» en la pestaña «Multinavegador»."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:347
 msgid ""
 "Failed to save bookmarks for {0}. The change is kept; use Save All Changes "
 "in the Cross-Browser tab to try again."
-msgstr "No se pudieron guardar los marcadores de {0}. El cambio se conserva; usa «Guardar todos los cambios» en la pestaña «Multinavegador» para volver a intentarlo."
+msgstr ""
+"No se pudieron guardar los marcadores de {0}. El cambio se conserva; usa "
+"«Guardar todos los cambios» en la pestaña «Multinavegador» para volver a "
+"intentarlo."
 
 #: src/bookmarks_manager/ui/bookmark_tab.py:349
 msgid "Failed to save bookmarks for {0}"
@@ -1137,13 +1071,17 @@ msgstr "otra instancia"
 #: src/bookmarks_manager/ui/network_tab.py:372
 msgid ""
 "Received {0} bookmarks from {1}, but the selected browser cannot store them."
-msgstr "Se recibieron {0} marcadores de {1}, pero el navegador seleccionado no puede guardarlos."
+msgstr ""
+"Se recibieron {0} marcadores de {1}, pero el navegador seleccionado no puede"
+" guardarlos."
 
 #: src/bookmarks_manager/ui/network_tab.py:379
 msgid ""
 "{0} sent {1} bookmarks. Import them into {2}? Bookmarks whose URL is already"
 " there are skipped."
-msgstr "{0} envió {1} marcadores. ¿Importarlos en {2}? Se omiten los marcadores cuya URL ya existe allí."
+msgstr ""
+"{0} envió {1} marcadores. ¿Importarlos en {2}? Se omiten los marcadores cuya"
+" URL ya existe allí."
 
 #: src/bookmarks_manager/ui/network_tab.py:386
 #: tests/ui/test_network_tab.py:118
@@ -1160,7 +1098,9 @@ msgstr "Se importaron {0} marcadores en la carpeta «{1}»"
 
 #: src/bookmarks_manager/ui/network_tab.py:401
 msgid "(not saved yet; use Save All Changes in the Cross-Browser tab)"
-msgstr "(aún no guardado; usa «Guardar todos los cambios» en la pestaña «Multinavegador»)"
+msgstr ""
+"(aún no guardado; usa «Guardar todos los cambios» en la pestaña "
+"«Multinavegador»)"
 
 #: src/bookmarks_manager/ui/network_tab.py:420
 msgid "Bookmark Request"
