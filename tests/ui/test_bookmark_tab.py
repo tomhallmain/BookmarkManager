@@ -3,8 +3,8 @@ import json
 import plistlib
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QAbstractItemView, QInputDialog, QLineEdit, QMessageBox
 
 from bookmarks_manager.models.bookmark import BrowserType
 from bookmarks_manager.models.bookmark_manager import BookmarkManager
@@ -538,3 +538,65 @@ def test_folder_cannot_be_chosen_as_its_own_destination(chrome_tab, monkeypatch)
 
     assert disabled == {"Bookmarks Bar": False, "Dev": True, "Inner": True,
                         "Other Bookmarks": False, "Mobile Bookmarks": False}
+
+
+# --- Scroll position after a move ------------------------------------------------------
+
+@pytest.fixture
+def long_tab(chrome_tab):
+    """Chrome tab scrolled so that "Item 30" of 80 is the top row, with an
+    expanded folder ("Dev") above it."""
+    browser = chrome_tab.bookmark_manager.get_current_browser_instance()
+    bar = find_by_title(browser.root_folder, "Bookmarks Bar")
+    for n in range(80):
+        browser.add_bookmark(f"Item {n}", f"https://example.com/{n}", bar.id)
+    chrome_tab.show_current_browser()
+    chrome_tab.resize(500, 500)
+    chrome_tab.show()
+    tree_item(chrome_tab, "Bookmarks Bar").setExpanded(True)
+    tree_item(chrome_tab, "Dev").setExpanded(True)
+    scroll_to_top_row(chrome_tab, "Item 30")
+    assert top_row(chrome_tab) == "Item 30"
+    return chrome_tab
+
+
+def scroll_to_top_row(tab, title):
+    tab.tree.scrollToItem(tree_item(tab, title), QAbstractItemView.ScrollHint.PositionAtTop)
+
+
+def top_row(tab):
+    return tab.tree.itemAt(QPoint(0, 0)).text(0)
+
+
+def move_to_other(tab, monkeypatch, title):
+    tab.tree.setCurrentItem(tree_item(tab, title))
+    scroll_to_top_row(tab, "Item 30")
+    accept_dialogs(monkeypatch, before_accept=choose_folder("Other Bookmarks"))
+    tab.move_items(tab.selected_ids())
+    assert tree_item(tab, title).parent().text(0) == "Other Bookmarks"
+
+
+def test_move_keeps_scroll_position(long_tab, monkeypatch):
+    move_to_other(long_tab, monkeypatch, "Item 33")
+
+    assert top_row(long_tab) == "Item 30"
+    assert not tree_item(long_tab, "Other Bookmarks").isExpanded()
+    # The row that took the moved item's place is current but not selected.
+    assert long_tab.tree.currentItem().text(0) == "Item 34"
+    assert long_tab.selected_ids() == []
+
+
+def test_moving_the_top_row_keeps_its_neighbours_in_view(long_tab, monkeypatch):
+    move_to_other(long_tab, monkeypatch, "Item 30")
+
+    assert top_row(long_tab) == "Item 31"
+
+
+def test_redraw_keeps_scroll_position_and_selection(long_tab):
+    long_tab.tree.setCurrentItem(tree_item(long_tab, "Item 33"))
+    scroll_to_top_row(long_tab, "Item 30")
+
+    long_tab.show_current_browser()
+
+    assert top_row(long_tab) == "Item 30"
+    assert [i.text(0) for i in long_tab.tree.selectedItems()] == ["Item 33"]

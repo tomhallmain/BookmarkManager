@@ -1,11 +1,12 @@
 import webbrowser
-from typing import List, Optional
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set, Tuple
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
                                QLabel, QTreeWidget, QTreeWidgetItem, QMenu,
                                QInputDialog, QDialog, QComboBox, QMessageBox,
                                QStyle, QLineEdit, QAbstractItemView)
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, Signal
 from PySide6.QtGui import QAction
 
 from bookmarks_manager.models.bookmark_manager import BookmarkManager
@@ -24,13 +25,27 @@ from lib.translations import _
 BROWSER_KEY = "bookmark_tab_browser"
 MOVE_TARGETS_KEY = "move_target_folders"
 
+# Ids from the top-level folder down to an item. A moved item's path changes.
+ItemPath = Tuple[str, ...]
+
+
+@dataclass
+class _TreeState:
+    """What a redraw of the tree restores."""
+    expanded: Set[str] = field(default_factory=set)  # folder ids
+    shown: List[ItemPath] = field(default_factory=list)  # rows, top to bottom
+    current: Optional[ItemPath] = None
+    current_selected: bool = False
+    top: Optional[ItemPath] = None  # first row in the viewport
+    top_offset: int = 0  # its y; negative when partly scrolled out
+
 
 class BookmarkTab(QWidget):
     """Tree of one browser's bookmarks, with add/edit/delete/move.
 
     The tree shows the in-memory model. Only Refresh reads the file again;
     every action changes the model, saves, and redraws the tree, keeping the
-    expanded folders and the selection.
+    expanded folders, the current item and the scroll position.
 
     The filter field hides items whose title does not contain its text.
     Folders holding matches stay visible and expanded but cannot be
@@ -144,12 +159,13 @@ class BookmarkTab(QWidget):
         self.show_current_browser()
 
     def show_current_browser(self):
-        """Redraw the tree from the current browser's model. Expanded folders
-        and the selection are kept while the same browser stays shown."""
+        """Redraw the tree from the current browser's model. Expanded folders,
+        the current item and the scroll position are kept while the same
+        browser stays shown."""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
         browser = browser_instance.browser_type if browser_instance else None
         same_browser = browser is not None and browser == self._shown_browser
-        expanded, selected = self._tree_state() if same_browser else (set(), None)
+        state = self._tree_state() if same_browser else _TreeState()
 
         self.tree.clear()
         self._shown_browser = None
@@ -157,8 +173,12 @@ class BookmarkTab(QWidget):
             return
         self.populate_tree(browser_instance.root_folder)
         self._shown_browser = browser
-        self._restore_tree_state(expanded, selected)
+        for item in self._tree_items():
+            if item.data(0, Qt.UserRole) in state.expanded:
+                item.setExpanded(True)
         self.apply_filter()
+        # Last, because expanding and hiding rows shifts the others.
+        self._restore_position(state)
 
     def apply_filter(self):
         """Show the items whose title contains the filter text, and the
@@ -215,23 +235,51 @@ class BookmarkTab(QWidget):
             yield item
             stack.extend(item.child(i) for i in reversed(range(item.childCount())))
 
-    def _tree_state(self):
-        expanded, selected = set(), None
-        for item in self._tree_items():
+    def _tree_state(self) -> _TreeState:
+        state = _TreeState()
+        shown = set()
+        for item in self._tree_items_in_order():
+            path = _item_path(item)
             if item.isExpanded():
-                expanded.add(item.data(0, Qt.UserRole))
+                state.expanded.add(path[-1])
+            parent = item.parent()
+            if not item.isHidden() and (
+                    parent is None or (path[:-1] in shown and parent.isExpanded())):
+                shown.add(path)
+                state.shown.append(path)
         current = self.tree.currentItem()
         if current is not None:
-            selected = current.data(0, Qt.UserRole)
-        return expanded, selected
+            state.current = _item_path(current)
+            state.current_selected = current.isSelected()
+        top = self.tree.itemAt(QPoint(0, 0))
+        if top is not None:
+            state.top = _item_path(top)
+            state.top_offset = self.tree.visualItemRect(top).top()
+        return state
 
-    def _restore_tree_state(self, expanded, selected):
-        for item in self._tree_items():
-            item_id = item.data(0, Qt.UserRole)
-            if item_id in expanded:
-                item.setExpanded(True)
-            if item_id == selected:
-                self.tree.setCurrentItem(item)
+    def _restore_position(self, state: _TreeState):
+        """Restore the current item and the scroll position. If the item was
+        moved or deleted, the nearest row that stayed in place is used, so
+        the view stays where the user was working."""
+        items = {_item_path(i): i for i in self._tree_items() if not i.isHidden()}
+
+        current = _nearest_item(state.current, state.shown, items)
+        if current is not None:
+            # A row standing in for the current one is not selected: the
+            # user did not choose it.
+            keep_selected = state.current_selected and _item_path(current) == state.current
+            flag = QItemSelectionModel.SelectionFlag
+            # Auto-scroll would expand the folders above the item and scroll to it.
+            self.tree.setAutoScroll(False)
+            self.tree.setCurrentItem(
+                current, 0, flag.ClearAndSelect if keep_selected else flag.NoUpdate)
+            self.tree.setAutoScroll(True)
+
+        top = _nearest_item(state.top, state.shown, items)
+        if top is not None:
+            self.tree.scrollToItem(top, QAbstractItemView.ScrollHint.PositionAtTop)
+            bar = self.tree.verticalScrollBar()
+            bar.setValue(bar.value() - state.top_offset)
 
     def _tree_items(self):
         stack = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
@@ -471,6 +519,25 @@ class BookmarkTab(QWidget):
         else:
             QMessageBox.critical(self, _("Error"), _("Failed to delete item"))
             self.status_message.emit(_("Failed to delete item"), True)
+
+
+def _item_path(item: QTreeWidgetItem) -> ItemPath:
+    ids = []
+    while item is not None:
+        ids.append(item.data(0, Qt.UserRole))
+        item = item.parent()
+    return tuple(reversed(ids))
+
+
+def _nearest_item(path: Optional[ItemPath], shown: List[ItemPath],
+                  items: Dict[ItemPath, QTreeWidgetItem]) -> Optional[QTreeWidgetItem]:
+    """The item at `path`. If it is gone, the item of the next row in `shown`
+    that still exists, else of the closest previous one."""
+    if path in items or path not in shown:
+        return items.get(path)
+    at = shown.index(path)
+    candidates = shown[at + 1:] + shown[:at][::-1]
+    return next((items[p] for p in candidates if p in items), None)
 
 
 def _count_items(folder: BookmarkFolder) -> int:
