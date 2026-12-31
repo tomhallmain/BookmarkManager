@@ -14,6 +14,9 @@ A cross-browser bookmark manager that allows you to view, organize, and manage b
   - DuckDuckGo (untested)
   - Yandex (untested)
 - Search bookmarks across all browsers simultaneously
+- Export chosen bookmarks and folders, or only the folder structure, to an HTML
+  bookmark file that browsers can import, and import such files (into any browser
+  but Firefox, which can import them itself)
 - Find similar URLs using intelligent matching:
   - Exact matches
   - Word boundary matches (URLs that match at the start or after /, -, _)

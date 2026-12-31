@@ -29,6 +29,23 @@ def normalize_url(url: str) -> str:
         # If URL parsing fails, return the original URL in lowercase
         return url.lower()
 
+def address_key(url: str) -> str:
+    """`url` for telling whether two bookmarks open the same page.
+
+    Stricter than `normalize_url`: only the protocol, "www." and a trailing
+    slash are ignored. The query, the fragment and upper/lower case in the
+    path can each select a different page (`/watch?v=...`).
+    """
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return url
+    host = parsed.netloc.lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return urlunparse(('', host, parsed.path.rstrip('/'), parsed.params,
+                       parsed.query, parsed.fragment))
+
 def url_similarity(url1: str, url2: str) -> float:
     """
     Calculate similarity between two URLs.

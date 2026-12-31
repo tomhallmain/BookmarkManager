@@ -27,17 +27,19 @@ def ui_block_modal_dialogs(monkeypatch):
     """Answer dialogs without showing them.
 
     Offscreen, nothing can dismiss a modal dialog and the run hangs. Static
-    QMessageBox / QInputDialog calls get a default answer (BookmarkTab hits
+    QMessageBox / QInputDialog / QFileDialog calls get a default answer (BookmarkTab hits
     QMessageBox.critical on construction in an empty test home), and
     QDialog.exec rejects. Tests that need another answer override the method
     on the same class.
     """
-    from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox
+    from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
     ok, yes = QMessageBox.StandardButton.Ok, QMessageBox.StandardButton.Yes
     for name in ("critical", "warning", "information"):
         monkeypatch.setattr(QMessageBox, name, lambda *a, **kw: ok)
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **kw: yes)
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("", False))
+    for name in ("getOpenFileName", "getSaveFileName"):
+        monkeypatch.setattr(QFileDialog, name, lambda *a, **kw: ("", ""))
     rejected = QDialog.DialogCode.Rejected
     monkeypatch.setattr(QDialog, "exec", lambda self: rejected)
     monkeypatch.setattr(QDialog, "exec_", lambda self: rejected, raising=False)

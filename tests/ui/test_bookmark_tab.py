@@ -4,13 +4,16 @@ import plistlib
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QAbstractItemView, QInputDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QInputDialog, QLineEdit,
+                               QMessageBox)
 
+from bookmarks_manager.models import bookmark_html
 from bookmarks_manager.models.bookmark import BrowserType
 from bookmarks_manager.models.bookmark_manager import BookmarkManager
 from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
 from tests.fixtures.browser_data import find_by_title
 from tests.ui.conftest import accept_dialogs, record_status, tree_items
+from bookmarks_manager.ui.bookmark_picker_dialog import BookmarkPickerDialog
 from bookmarks_manager.ui.bookmark_tab import BookmarkTab
 from bookmarks_manager.ui.cross_browser_tab import CrossBrowserTab
 from lib.translations import _
@@ -600,3 +603,147 @@ def test_redraw_keeps_scroll_position_and_selection(long_tab):
 
     assert top_row(long_tab) == "Item 30"
     assert [i.text(0) for i in long_tab.tree.selectedItems()] == ["Item 33"]
+
+
+# --- Export and import -------------------------------------------------------
+
+def check(dialog, title, checked=True):
+    item = next(i for i in dialog.items() if i.text(0) == title)
+    item.setCheckState(0, Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+
+
+def choose_folders_only(dialog):
+    dialog.content_combo.setCurrentIndex(dialog.content_combo.findData(True))
+
+
+def export_to(tab, monkeypatch, path, choose):
+    accept_dialogs(monkeypatch, choose)
+    monkeypatch.setattr(tab, "_ask_export_path", lambda suggested_name: str(path))
+    tab.export_bookmarks()
+
+
+def import_from(tab, monkeypatch, path, choose=None):
+    accept_dialogs(monkeypatch, choose)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **kw: (str(path), ""))
+    tab.import_bookmarks()
+
+
+def write_folder_file(path):
+    path.write_text('<DL><p>\n<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bar</H3>\n<DL><p>\n'
+                    '<DT><H3>Rust</H3>\n<DL><p>\n<DT><A HREF="https://rust.example/">Book</A>\n'
+                    '</DL><p>\n</DL><p>\n</DL><p>\n', encoding="utf-8")
+
+
+def test_export_writes_the_checked_items_and_their_folders(chrome_tab, monkeypatch, tmp_path):
+    path = tmp_path / "out.html"
+
+    export_to(chrome_tab, monkeypatch, path, lambda d: check(d, "Python Docs"))
+
+    bar = bookmark_html.read_file(path).children[0]
+    assert bar.title == "Bookmarks Bar"
+    assert [c.title for c in bar.children] == ["Dev"]
+    assert [c.title for c in bar.children[0].children] == ["Python Docs"]
+
+
+def test_export_of_folders_only_contains_no_addresses(chrome_tab, monkeypatch, tmp_path):
+    path = tmp_path / "out.html"
+
+    export_to(chrome_tab, monkeypatch, path, choose_folders_only)
+
+    text = path.read_text(encoding="utf-8")
+    assert "Dev" in text
+    assert "HREF" not in text
+
+
+def test_export_without_a_selection_writes_nothing(chrome_tab, monkeypatch, tmp_path):
+    path = tmp_path / "out.html"
+
+    export_to(chrome_tab, monkeypatch, path, lambda d: None)
+
+    assert not path.exists()
+
+
+def test_failed_export_is_reported(chrome_tab, monkeypatch, tmp_path):
+    messages = record_status(chrome_tab)
+
+    export_to(chrome_tab, monkeypatch, tmp_path / "missing" / "out.html", choose_folders_only)
+
+    assert (_("Failed to export bookmarks"), True) in messages
+
+
+def test_import_merges_shows_and_saves(chrome_tab, chrome_file, monkeypatch, tmp_path):
+    path = tmp_path / "in.html"
+    write_folder_file(path)
+
+    import_from(chrome_tab, monkeypatch, path)
+
+    assert tree_item(chrome_tab, "Book").parent().text(0) == "Rust"
+    bar = json.loads(chrome_file.read_text(encoding="utf-8"))["roots"]["bookmark_bar"]
+    assert [c["name"] for c in bar["children"]] == ["Example", "Dev", "Rust"]
+
+
+def test_import_of_folders_only(chrome_tab, monkeypatch, tmp_path):
+    path = tmp_path / "in.html"
+    write_folder_file(path)
+
+    import_from(chrome_tab, monkeypatch, path, choose_folders_only)
+
+    assert find_by_title(model_root(chrome_tab), "Rust").children == []
+
+
+def test_import_into_one_new_folder_named_after_the_file(chrome_tab, monkeypatch, tmp_path):
+    path = tmp_path / "laptop.html"
+    write_folder_file(path)
+
+    import_from(chrome_tab, monkeypatch, path,
+                lambda d: d.target_combo.setCurrentIndex(d.target_combo.findData(True)))
+
+    folder = find_by_title(model_root(chrome_tab), "laptop")
+    assert find_by_title(folder, "Book") is not None
+
+
+def test_import_of_a_file_without_bookmarks_changes_nothing(
+        chrome_tab, chrome_file, monkeypatch, tmp_path):
+    path = tmp_path / "in.html"
+    path.write_text("nothing here", encoding="utf-8")
+    before = chrome_file.read_bytes()
+
+    import_from(chrome_tab, monkeypatch, path)
+
+    assert chrome_file.read_bytes() == before
+
+
+def test_firefox_can_be_exported_but_not_imported_into(qtbot, linux_paths, firefox_file):
+    tab = BookmarkTab(BookmarkManager(path_manager=linux_paths))
+    qtbot.addWidget(tab)
+
+    assert tab.export_button.isEnabled()
+    assert not tab.import_button.isEnabled()
+    assert tab.import_button.toolTip()
+
+
+def test_folders_only_checks_folders_for_themselves(qtbot, chrome_tab):
+    dialog = BookmarkPickerDialog(None, model_root(chrome_tab), "Pick", offer_folders_only=True)
+    qtbot.addWidget(dialog)
+    choose_folders_only(dialog)
+    states = lambda: {i.text(0): i.checkState(0) == Qt.CheckState.Checked for i in dialog.items()}
+    assert all(states().values())
+    assert "Example" not in states()
+
+    check(dialog, "Dev", False)
+    assert states()["Bookmarks Bar"]
+
+    check(dialog, "Bookmarks Bar", False)
+    check(dialog, "Dev")
+    assert states()["Bookmarks Bar"]
+
+    check(dialog, "Bookmarks Bar", False)
+    assert not states()["Dev"]
+
+
+def test_picker_leaves_out_excluded_folders(qtbot, chrome_tab):
+    dialog = BookmarkPickerDialog(None, model_root(chrome_tab), "Pick",
+                                  exclude=lambda folder: folder.title == "Dev")
+    qtbot.addWidget(dialog)
+
+    assert not {"Dev", "Python Docs"} & {i.text(0) for i in dialog.items()}

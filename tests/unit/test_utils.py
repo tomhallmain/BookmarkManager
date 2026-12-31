@@ -1,7 +1,8 @@
 import pytest
 
 from bookmarks_manager.models.bookmark import Bookmark
-from bookmarks_manager.utils.utils import normalize_url, url_similarity, are_urls_similar
+from bookmarks_manager.utils.utils import (address_key, are_urls_similar, normalize_url,
+                                           url_similarity)
 
 
 def bm(url: str) -> Bookmark:
@@ -54,3 +55,18 @@ def test_normalize_url_is_idempotent():
     once = normalize_url("https://www.Example.com/Path/?q=1")
 
     assert normalize_url(once) == once
+
+
+@pytest.mark.parametrize("a, b, same", [
+    ("https://www.example.com/", "http://EXAMPLE.com", True),
+    ("https://example.com/a/", "https://example.com/a", True),
+    ("https://example.com/watch?v=1", "https://example.com/watch?v=2", False),
+    ("https://example.com/#a", "https://example.com/#b", False),
+    ("https://example.com/Ab", "https://example.com/aB", False),
+])
+def test_address_key_tells_pages_apart(a, b, same):
+    assert (address_key(a) == address_key(b)) is same
+
+
+def test_address_key_accepts_an_invalid_address():
+    assert address_key("http://[broken") == "http://[broken"

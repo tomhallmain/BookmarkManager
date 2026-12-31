@@ -1,12 +1,28 @@
-from typing import List, Dict, Optional
+from dataclasses import dataclass
+from typing import List, Dict, Optional, Set, Union
 from urllib.parse import urlparse
 
 from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder, BookmarkType
 from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
 from bookmarks_manager.models.bookmark import BrowserType
+from bookmarks_manager.models.folder_roles import (FolderRole, find_folder, find_role_folder,
+                                                   folder_role)
 from bookmarks_manager.models.path_manager import PathManager
-from bookmarks_manager.utils.utils import url_similarity, logger
+from bookmarks_manager.utils.utils import address_key, url_similarity, logger
 from lib.translations import _
+
+
+@dataclass
+class ImportResult:
+    """What `BookmarkManager.import_tree` did."""
+    folders: int = 0  # created
+    bookmarks: int = 0  # added
+    skipped: int = 0  # bookmarks already there, or not http(s)
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.folders or self.bookmarks)
+
 
 class BookmarkManager:
     """Manages bookmarks across multiple browsers"""
@@ -128,6 +144,55 @@ class BookmarkManager:
             instance.add_bookmark(bookmark.title, bookmark.url, folder.id)
         return len(new)
 
+    def import_tree(self, browser: BrowserType, tree: BookmarkFolder,
+                    new_folder_title: Optional[str] = None) -> ImportResult:
+        """Copy the contents of `tree` into `browser`, keeping its folders.
+
+        Folders that exist already, by path and name, are used and missing
+        ones created; top-level folders are matched by role. Items without a
+        counterpart at the top level go to "Other Bookmarks" or what serves
+        as it. With `new_folder_title`, everything goes into one new folder
+        of that name there.
+
+        Bookmarks whose address is anywhere in the browser are skipped, as
+        are those that are not http(s). Nothing is moved, renamed or
+        deleted. Does not save.
+        """
+        result = ImportResult()
+        instance = self._browser_instances.get(browser)
+        if instance is None or instance.root_folder is None:
+            return result
+        root = instance.root_folder
+        other = find_role_folder(root, FolderRole.OTHER) or root
+        known = {address_key(b.url) for b in instance.get_all_bookmarks()}
+
+        if new_folder_title is not None:
+            folder = BookmarkFolder(title=new_folder_title)
+            _merge_items(tree.children, folder, known, result)
+            if folder.children:
+                other.add_child(folder)
+                result.folders += 1
+        else:
+            for item in tree.children:
+                target = None
+                if isinstance(item, BookmarkFolder):
+                    role = folder_role(item.title)
+                    # Safari keeps folders of the user's beside its own.
+                    target = find_role_folder(root, role) if role else find_folder(root, item.title)
+                    if instance.is_reading_list(target):
+                        target = None
+                    if target is None and role and not item.children:
+                        continue  # another browser's own folder, unused
+                if target is not None:
+                    _merge_items(item.children, target, known, result)
+                else:
+                    _merge_items([item], other, known, result)
+
+        if result.changed:
+            root.set_browser(browser)
+            instance.is_modified = True
+        return result
+
     def get_browser_instance(self, browser: BrowserType) -> Optional[BrowserBookmarks]:
         """Get the BrowserBookmarks instance for a specific browser"""
         return self._browser_instances.get(browser)
@@ -170,6 +235,28 @@ class BookmarkManager:
             if instance.browser_type not in (skip or []):
                 results[instance.browser_type] = instance.save_bookmarks()
         return results
+
+
+def _merge_items(items: List[Union[Bookmark, BookmarkFolder]], target: BookmarkFolder,
+                 known: Set[str], result: ImportResult) -> None:
+    """Copy `items` into `target`, using the folders it has. `known` holds
+    the address_key() of every bookmark present and is kept up to date."""
+    for item in items:
+        if isinstance(item, BookmarkFolder):
+            folder = find_folder(target, item.title)
+            if folder is None:
+                folder = BookmarkFolder(title=item.title)
+                target.add_child(folder)
+                result.folders += 1
+            _merge_items(item.children, folder, known, result)
+            continue
+        key = address_key(item.url)
+        if key in known or not item.url.lower().startswith(("http://", "https://")):
+            result.skipped += 1
+            continue
+        known.add(key)
+        target.add_child(Bookmark(title=item.title, url=item.url))
+        result.bookmarks += 1
 
 
 def _received_bookmarks(data) -> List[Bookmark]:

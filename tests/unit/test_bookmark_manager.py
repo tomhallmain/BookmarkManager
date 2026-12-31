@@ -146,3 +146,134 @@ def test_safari_import_goes_into_bookmarks_menu(darwin_paths, safari_file):
     root = manager.get_browser_instance(BrowserType.SAFARI).root_folder
     menu = find_by_title(root, "BookmarksMenu")
     assert [c.title for c in menu.children] == ["From peer"]
+
+
+# --- Importing a tree -------------------------------------------------------------
+
+def tree_of(*children):
+    return folder_of("Bookmarks", *children)
+
+
+def folder_of(title, *children):
+    from bookmarks_manager.models.bookmark import BookmarkFolder
+    folder = BookmarkFolder(title=title)
+    for child in children:
+        folder.add_child(child)
+    return folder
+
+
+def link(title, url):
+    from bookmarks_manager.models.bookmark import Bookmark
+    return Bookmark(title=title, url=url)
+
+
+def chrome_folder(manager, title):
+    return find_by_title(manager.get_browser_instance(BrowserType.CHROME).root_folder, title)
+
+
+def titles(folder):
+    return [c.title for c in folder.children]
+
+
+def test_import_tree_uses_existing_folders_and_creates_missing_ones(manager):
+    manager.load_all_browsers()
+    tree = tree_of(
+        folder_of("BookmarksBar",
+                  folder_of("dev ", link("New", "https://new.example/"), folder_of("Rust"))),
+        folder_of("Recipes"),
+        link("Loose", "https://loose.example/"))
+
+    result = manager.import_tree(BrowserType.CHROME, tree)
+
+    assert (result.folders, result.bookmarks, result.skipped) == (2, 2, 0)
+    assert titles(chrome_folder(manager, "Bookmarks Bar")) == ["Example", "Dev"]
+    assert titles(chrome_folder(manager, "Dev")) == ["Python Docs", "New", "Rust"]
+    assert titles(chrome_folder(manager, "Other Bookmarks")) == ["Recipes", "Loose"]
+    assert chrome_folder(manager, "Rust").browser == BrowserType.CHROME
+    assert manager.is_modified
+
+
+def test_import_tree_twice_adds_nothing(manager):
+    manager.load_all_browsers()
+    tree = tree_of(folder_of("Dev", folder_of("Rust", link("New", "https://new.example/"))))
+    manager.import_tree(BrowserType.CHROME, tree)
+    instance = manager.get_browser_instance(BrowserType.CHROME)
+    instance.is_modified = False
+
+    result = manager.import_tree(BrowserType.CHROME, tree)
+
+    assert not result.changed
+    assert result.skipped == 1
+    assert not instance.is_modified
+
+
+def test_import_tree_skips_known_and_unsupported_addresses(manager):
+    manager.load_all_browsers()
+    tree = tree_of(link("Dup", "http://example.com"),
+                   link("Script", "javascript:alert(1)"),
+                   link("One", "https://video.example/watch?v=1"),
+                   link("Two", "https://video.example/watch?v=2"),
+                   link("Again", "https://video.example/watch?v=2"))
+
+    result = manager.import_tree(BrowserType.CHROME, tree)
+
+    assert (result.bookmarks, result.skipped) == (2, 3)
+    assert titles(chrome_folder(manager, "Other Bookmarks")) == ["One", "Two"]
+
+
+def test_import_tree_into_a_new_folder(manager):
+    manager.load_all_browsers()
+    tree = tree_of(folder_of("Bookmarks Bar", folder_of("Dev")))
+
+    result = manager.import_tree(BrowserType.CHROME, tree, new_folder_title="From laptop")
+
+    new = chrome_folder(manager, "From laptop")
+    assert result.folders == 3
+    assert titles(new) == ["Bookmarks Bar"]
+    assert titles(new.children[0]) == ["Dev"]
+    assert titles(chrome_folder(manager, "Other Bookmarks")) == ["From laptop"]
+
+
+def test_import_tree_creates_no_new_folder_for_nothing(manager):
+    manager.load_all_browsers()
+
+    result = manager.import_tree(
+        BrowserType.CHROME, tree_of(link("Dup", "https://example.com/")), "From laptop")
+
+    assert not result.changed
+    assert chrome_folder(manager, "From laptop") is None
+    assert not manager.is_modified
+
+
+def test_import_tree_into_safari_matches_roles_and_saves(darwin_paths, safari_file):
+    manager = BookmarkManager(path_manager=darwin_paths)
+    manager.load_all_browsers()
+    instance = manager.get_browser_instance(BrowserType.SAFARI)
+    tree = tree_of(folder_of("Bookmarks Bar", folder_of("Dev")),
+                   folder_of("Bookmarks Menu", folder_of("Archive")),
+                   folder_of("Mobile Bookmarks"),
+                   folder_of("Recipes"))
+
+    manager.import_tree(BrowserType.SAFARI, tree)
+    assert instance.save_bookmarks() and instance.load_browser_bookmarks()
+
+    root = instance.root_folder
+    assert titles(root) == ["BookmarksBar", "BookmarksMenu"]
+    assert titles(find_by_title(root, "BookmarksBar")) == ["Apple", "Dev"]
+    assert titles(find_by_title(root, "BookmarksMenu")) == ["Archive", "Recipes"]
+
+
+def test_import_tree_uses_safari_folders_beside_its_own(darwin_paths, safari_file):
+    manager = BookmarkManager(path_manager=darwin_paths)
+    manager.load_all_browsers()
+    instance = manager.get_browser_instance(BrowserType.SAFARI)
+    recipes = instance.add_folder("Recipes")
+
+    result = manager.import_tree(BrowserType.SAFARI, tree_of(folder_of("Recipes", folder_of("Soup"))))
+
+    assert result.folders == 1
+    assert titles(recipes) == ["Soup"]
+
+
+def test_import_tree_without_a_loaded_browser_does_nothing(manager):
+    assert not manager.import_tree(BrowserType.CHROME, tree_of(folder_of("Dev"))).changed

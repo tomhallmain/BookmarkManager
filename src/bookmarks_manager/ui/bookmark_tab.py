@@ -1,18 +1,23 @@
 import webbrowser
 from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
                                QLabel, QTreeWidget, QTreeWidgetItem, QMenu,
                                QInputDialog, QDialog, QComboBox, QMessageBox,
-                               QStyle, QLineEdit, QAbstractItemView)
-from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, Signal
+                               QStyle, QLineEdit, QAbstractItemView, QFileDialog)
+from PySide6.QtCore import QItemSelectionModel, QPoint, QStandardPaths, Qt, Signal
 from PySide6.QtGui import QAction
 
+from bookmarks_manager.models import bookmark_html
 from bookmarks_manager.models.bookmark_manager import BookmarkManager
 from bookmarks_manager.models.browser_bookmarks import BrowserBookmarks
 from bookmarks_manager.models.bookmark import Bookmark, BookmarkFolder
 from bookmarks_manager.ui.bookmark_dialog import BookmarkDialog
+from bookmarks_manager.ui.bookmark_picker_dialog import (BookmarkImportDialog,
+                                                         BookmarkPickerDialog)
 from bookmarks_manager.ui.folder_picker_dialog import FolderPickerDialog
 from bookmarks_manager.ui.save_confirmation import confirm_save_while_running
 from bookmarks_manager.persistence.app_info_cache import app_info_cache
@@ -72,6 +77,12 @@ class BookmarkTab(QWidget):
         browser_layout.addWidget(QLabel(_("Browser:")))
         browser_layout.addWidget(self.browser_combo)
         browser_layout.addWidget(refresh_button)
+        self.export_button = QPushButton(_("Export..."))
+        self.export_button.clicked.connect(self.export_bookmarks)
+        self.import_button = QPushButton(_("Import..."))
+        self.import_button.clicked.connect(self.import_bookmarks)
+        browser_layout.addWidget(self.export_button)
+        browser_layout.addWidget(self.import_button)
         layout.addLayout(browser_layout)
 
         filter_layout = QHBoxLayout()
@@ -92,7 +103,18 @@ class BookmarkTab(QWidget):
         self.tree.customContextMenuRequested.connect(self.show_context_menu)
         layout.addWidget(self.tree)
 
+        self._update_file_buttons()
         self.load_supported_browsers()
+
+    def _update_file_buttons(self):
+        """Offer export and import as far as the current browser allows."""
+        instance = self.bookmark_manager.get_current_browser_instance()
+        loaded = instance is not None and instance.root_folder is not None
+        self.export_button.setEnabled(loaded)
+        self.import_button.setEnabled(loaded and instance.can_save)
+        self.import_button.setToolTip(
+            _("{0} bookmarks cannot be changed here. Import the file in {0} itself.").format(
+                instance.browser_type.value) if loaded and not instance.can_save else "")
 
     def load_supported_browsers(self):
         """Fill the browser list with the browsers that loaded, and show the
@@ -151,6 +173,7 @@ class BookmarkTab(QWidget):
             if not browser_instance.load_browser_bookmarks():
                 self.tree.clear()
                 self._shown_browser = None
+                self._update_file_buttons()
                 QMessageBox.critical(self, _("Error"),
                                      _("Failed to load bookmarks for {0}").format(browser.value))
                 self.status_message.emit(_("Failed to load bookmarks"), True)
@@ -167,6 +190,7 @@ class BookmarkTab(QWidget):
         same_browser = browser is not None and browser == self._shown_browser
         state = self._tree_state() if same_browser else _TreeState()
 
+        self._update_file_buttons()
         self.tree.clear()
         self._shown_browser = None
         if not browser_instance or not browser_instance.root_folder:
@@ -491,6 +515,87 @@ class BookmarkTab(QWidget):
         self._save_and_show(browser_instance,
                             _("Moved {0} items to \"{1}\"").format(moved, target.title))
 
+    def export_bookmarks(self):
+        """Save the folders and bookmarks the user checks to an HTML bookmark
+        file."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if not browser_instance or not browser_instance.root_folder:
+            return
+        browser = browser_instance.browser_type.value
+        dialog = BookmarkPickerDialog(
+            self, browser_instance.root_folder, _("Export from {0}").format(browser),
+            prompt=_("Check the bookmarks or folders to export:"),
+            offer_folders_only=True, exclude=browser_instance.is_reading_list)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        chosen = dialog.selected_tree()
+        if not bookmark_html.top_level_items(chosen):
+            QMessageBox.warning(self, _("Warning"), _("There is nothing to export in the selection"))
+            return
+        path = self._ask_export_path(
+            _("{0} bookmarks {1}.html").format(browser, date.today().isoformat()))
+        if not path:
+            return
+        try:
+            bookmark_html.write_file(path, chosen)
+        except OSError as e:
+            logger.error(_("Error exporting bookmarks: {0}").format(e), browser=browser)
+            QMessageBox.critical(self, _("Error"), _("Failed to export bookmarks: {0}").format(e))
+            self.status_message.emit(_("Failed to export bookmarks"), True)
+            return
+        self.status_message.emit(_("Exported to {0}").format(path), False)
+
+    def _ask_export_path(self, suggested_name: str) -> Optional[str]:
+        # Not getSaveFileName: with a default suffix set on the dialog, the
+        # question before overwriting is about the final name.
+        dialog = QFileDialog(self, _("Export Bookmarks"), _documents_dir(), _file_filter())
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("html")
+        dialog.selectFile(suggested_name)
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        return next(iter(dialog.selectedFiles()), None)
+
+    def import_bookmarks(self):
+        """Add what the user checks in an HTML bookmark file to the current
+        browser."""
+        browser_instance = self.bookmark_manager.get_current_browser_instance()
+        if (not browser_instance or not browser_instance.root_folder
+                or not browser_instance.can_save):
+            return
+        browser = browser_instance.browser_type
+        path, _filter = QFileDialog.getOpenFileName(
+            self, _("Import Bookmarks"), _documents_dir(), _file_filter())
+        if not path:
+            return
+        try:
+            tree = bookmark_html.read_file(path)
+        except OSError as e:
+            logger.error(_("Error reading bookmark file: {0}").format(e), browser=browser.value)
+            QMessageBox.critical(self, _("Error"), _("Failed to read the file: {0}").format(e))
+            self.status_message.emit(_("Failed to import bookmarks"), True)
+            return
+        if not tree.children:
+            QMessageBox.warning(self, _("Warning"),
+                                _("No bookmarks or folders were found in this file"))
+            return
+
+        dialog = BookmarkImportDialog(self, tree, _("Import into {0}").format(browser.value))
+        if dialog.exec() != QDialog.Accepted:
+            return
+        result = self.bookmark_manager.import_tree(
+            browser, dialog.selected_tree(),
+            Path(path).stem if dialog.into_new_folder() else None)
+        if not result.changed:
+            QMessageBox.information(
+                self, _("Import Bookmarks"),
+                _("There was nothing new to import ({0} bookmarks skipped)").format(result.skipped))
+            return
+        self._save_and_show(
+            browser_instance,
+            _("Imported {0} bookmarks and created {1} folders ({2} bookmarks skipped)").format(
+                result.bookmarks, result.folders, result.skipped))
+
     def delete_bookmark(self, item_id: str):
         """Delete a bookmark or folder after asking"""
         browser_instance = self.bookmark_manager.get_current_browser_instance()
@@ -519,6 +624,14 @@ class BookmarkTab(QWidget):
         else:
             QMessageBox.critical(self, _("Error"), _("Failed to delete item"))
             self.status_message.emit(_("Failed to delete item"), True)
+
+
+def _documents_dir() -> str:
+    return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+
+
+def _file_filter() -> str:
+    return _("Bookmark files (*.html *.htm)")
 
 
 def _item_path(item: QTreeWidgetItem) -> ItemPath:
